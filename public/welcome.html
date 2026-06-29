@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST Workspace Carpool Hub</title>
+    <style>
+        /* Modern CSS Reset & Variable Definitions */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        :root {
+            --bg-gradient: radial-gradient(circle at 50% 50%, #0a192f 0%, #020c1b 100%);
+            --st-blue: #00a3e0;      /* Classic ST Microelectronics Cyan/Blue */
+            --st-navy: #03234b;      /* Deep Brand Corporate Blue */
+            --glass-bg: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--bg-gradient);
+            color: #ffffff;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 1. Frosted Top Header Banner */
+        .brand-header {
+            width: 100%;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            background: rgba(2, 12, 27, 0.7);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 15px 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            z-index: 100;
+        }
+
+        /* Illuminated Glass Pod to contrast dark corporate logos */
+        .logo-pod {
+            background: rgba(255, 255, 255, 0.92); 
+            padding: 8px 28px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 0 20px rgba(0, 163, 224, 0.45), 
+                        inset 0 1px 2px rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .logo-pod:hover {
+            transform: scale(1.03) translateY(-1px);
+            box-shadow: 0 0 28px rgba(0, 163, 224, 0.7),
+                        inset 0 1px 2px rgba(255, 255, 255, 1);
+        }
+
+        .st-logo {
+            height: 32px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        /* 2. Layout Grid Container */
+        .hero-container {
+            flex: 1;
+            max-width: 1300px;
+            width: 100%;
+            margin: 110px auto 0 auto;
+            padding: 40px 20px;
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 40px;
+            align-items: center;
+        }
+
+        /* Left Side: Value Pitch Elements */
+        .marketing-side {
+            padding-right: 20px;
+        }
+
+        .main-title {
+            font-size: 3rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #ffffff 40%, var(--st-blue));
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #a8b2d1;
+            margin-bottom: 40px;
+            line-height: 1.6;
+        }
+
+        /* Features Matrix Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .feature-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            gap: 15px;
+            align-items: flex-start;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--st-blue);
+            box-shadow: 0 10px 25px rgba(0, 163, 224, 0.15);
+        }
+
+        .feature-icon {
+            font-size: 1.5rem;
+            background: rgba(0, 163, 224, 0.15);
+            padding: 10px;
+            border-radius: 8px;
+            color: var(--st-blue);
+            line-height: 1;
+        }
+
+        .feature-info h3 {
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+
+        .feature-info p {
+            font-size: 0.9rem;
+            color: #8892b0;
+            line-height: 1.4;
+        }
+
+        /* Right Side: Glassmorphic Auth Portal Component */
+        .auth-side {
+            display: flex;
+            justify-content: center;
+        }
+
+        .glass-login-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            width: 100%;
+            max-width: 420px;
+            padding: 40px 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        /* Subtle glowing orb behind glass portal for premium depth */
+        .glass-login-card::before {
+            content: '';
+            position: absolute;
+            top: -10%;
+            right: -10%;
+            width: 120px;
+            height: 120px;
+            background: var(--st-blue);
+            filter: blur(70px);
+            z-index: -1;
+            opacity: 0.4;
+        }
+
+        .glass-login-card h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .glass-login-card .card-lead {
+            font-size: 0.9rem;
+            color: #8892b0;
+            margin-bottom: 30px;
+            transition: color 0.3s ease;
+        }
+
+        /* Step Layout Classes */
+        .form-step {
+            transition: all 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Custom Input Groups styling */
+        .input-group {
+            position: relative;
+            margin-bottom: 22px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(2, 12, 27, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-group input:focus {
+            border-color: var(--st-blue);
+            box-shadow: 0 0 12px rgba(0, 163, 224, 0.2);
+            background: rgba(2, 12, 27, 0.8);
+        }
+
+        /* Premium 4-Digit OTP Grid Layout */
+        .otp-wrapper {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .otp-box {
+            width: 60px;
+            height: 60px;
+            background: rgba(2, 12, 27, 0.65);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #fff;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .otp-box:focus {
+            border-color: var(--st-blue);
+            box-shadow: 0 0 15px rgba(0, 163, 224, 0.4);
+            background: rgba(2, 12, 27, 0.85);
+        }
+
+        /* Error Message Handling Styling */
+        .error-msg {
+            color: #ff4a4a;
+            font-size: 0.85rem;
+            margin-top: -15px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        /* Action Buttons CTA execution loop triggers */
+        .login-cta {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--st-blue) 0%, #0077b6 100%);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0, 163, 224, 0.3);
+        }
+
+        .login-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 163, 224, 0.5);
+            filter: brightness(1.1);
+        }
+
+        .card-footer-links {
+            margin-top: 25px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+
+        .card-footer-links a {
+            color: #a8b2d1;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .card-footer-links a:hover {
+            color: var(--st-blue);
+            text-decoration: underline;
+        }
+
+        /* Bottom compliance footer styling */
+        .compliance-footer {
+            text-align: center;
+            padding: 20px;
+            font-size: 0.8rem;
+            color: #4f5b7c;
+            margin-top: auto;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        /* Responsive Web Queries Layout collapses cleanly on mobile */
+        @media (max-width: 900px) {
+            .hero-container {
+                grid-template-columns: 1fr;
+                margin-top: 90px;
+                padding: 20px;
+                gap: 50px;
+            }
+            .marketing-side {
+                padding-right: 0;
+                text-align: center;
+            }
+            .main-title {
+                font-size: 2.2rem;
+            }
+            .feature-card {
+                text-align: left;
+            }
+            .auth-side {
+                width: 100%;
+            }
+            .glass-login-card {
+                max-width: 100%;
+            }
+        }
+        .input-group select {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(2, 12, 27, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            appearance: none;
+        }
+        .input-group select:focus {
+            border-color: var(--st-blue);
+            box-shadow: 0 0 12px rgba(0, 163, 224, 0.2);
+        }
+        .input-group select option { background: #0a192f; }
+
+        .link-btn {
+            background: none;
+            border: none;
+            color: var(--st-blue);
+            cursor: pointer;
+            font-size: 0.85rem;
+            text-decoration: underline;
+            padding: 0;
+        }
+        .link-btn:hover { color: #fff; }
+    </style>
+</head>
+<body>
+
+    <header class="brand-header">
+        <div class="logo-pod">
+            <img src="st-logo.png" alt="ST Life.Augmented Logo" class="st-logo">
+        </div>
+    </header>
+
+    <main class="hero-container">
+        
+        <section class="marketing-side">
+            <h1 class="main-title">Augment Your Daily Commute.</h1>
+            <p class="subtitle">A premium, internal carpool network designed exclusively for STMicroelectronics employees. Sync schedules, share rides, and optimize your workspace transit across Delhi NCR.</p>
+            
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">📍</div>
+                    <div class="feature-info">
+                        <h3>Precision Campus Pickups</h3>
+                        <p>No more ambiguous meetups. The app intelligently maps residential societies and snaps driver pickup pins directly to main entry gates and ST office check-ins.</p>
+                    </div>
+                </div>
+                
+                <div class="feature-card">
+                    <div class="feature-icon">⚡</div>
+                    <div class="feature-info">
+                        <h3>High-Velocity MongoDB Sync</h3>
+                        <p>Real-time database coordination. Available seats and active ride routes update the exact millisecond a colleague publishes a trip—zero manual page refreshes required.</p>
+                    </div>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">🚗</div>
+                    <div class="feature-info">
+                        <h3>Shift-Aligned Toggles</h3>
+                        <p>Effortlessly switch between Morning (Home ➔ Office) and Evening (Office ➔ Home) configurations with automatic layout locking tailored to your shift timing.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="auth-side">
+            <div class="glass-login-card">
+                <h2 id="cardTitle">Welcome Back</h2>
+                <p id="cardLead" class="card-lead">Authenticate with your secure workspace credentials.</p>
+                
+                <form id="loginPortalForm">
+                    
+                    <div id="stepEmail" class="form-step">
+                        <div class="input-group">
+                            <input type="email" id="employeeEmail" placeholder="ST Employee Email ID (e.g., name@st.com)">
+                        </div>
+                        <div id="emailError" class="error-msg">Prototype Error: This email username is not registered.</div>
+                        <button type="button" id="btnNextStep" class="login-cta">Generate Secure OTP</button>
+                    </div>
+                    
+                    <div id="stepOtp" class="form-step hidden">
+                        <div class="otp-wrapper">
+                            <input type="text" class="otp-box" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                            <input type="text" class="otp-box" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                            <input type="text" class="otp-box" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                            <input type="text" class="otp-box" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                        </div>
+                        <div id="otpError" class="error-msg">Incorrect OTP pin. Authorization denied.</div>
+                        <input type="hidden" id="finalOtpValue" name="sessionOtp">
+                        <button type="submit" id="btnSubmitForm" class="login-cta">Authorize & Enter Hub</button>
+                    </div>
+
+                    <div id="stepProfilePic" class="form-step hidden">
+                        <div class="input-group">
+                            <input type="url" id="profilePicUrl" placeholder="Enter Profile Picture URL">
+                        </div>
+                        <div id="profilePicError" class="error-msg">Please enter a valid URL.</div>
+                        <button type="button" id="btnSaveProfilePic" class="login-cta">Save & Enter Hub</button>
+                    </div>
+
+                    <div id="stepRegister" class="form-step hidden">
+                        <div class="input-group">
+                            <input type="text" id="regName" placeholder="Full Name">
+                        </div>
+                        <div class="input-group">
+                            <input type="email" id="regEmail" placeholder="ST Email (name@st.com)">
+                        </div>
+                        <div class="input-group">
+                            <input type="text" id="regPin" placeholder="Set a 4-digit PIN" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
+                        </div>
+                        <div class="input-group">
+                            <input type="text" id="regCarModel" placeholder="Car Model (e.g. Honda City)">
+                        </div>
+                        <div class="input-group">
+                            <select id="regFuelType">
+                                <option value="" disabled selected>Fuel Type</option>
+                                <option value="Petrol">Petrol</option>
+                                <option value="Diesel">Diesel</option>
+                                <option value="CNG">CNG</option>
+                                <option value="EV">EV</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <input type="text" id="regCarNumber" placeholder="Registration Plate (e.g. DL 5C 1234)">
+                        </div>
+                        <div id="regError" class="error-msg">Please fill all fields with a valid @st.com email and 4-digit PIN.</div>
+                        <button type="button" id="btnRegister" class="login-cta">Create Account & Enter Hub</button>
+                        <div style="text-align:center; margin-top:14px;">
+                            <button type="button" class="link-btn" id="btnBackToLogin">← Back to Login</button>
+                        </div>
+                    </div>
+                    
+                    <div class="card-footer-links">
+                        <button type="button" class="link-btn" id="btnShowRegister">New Employee? Register</button>
+                        <a href="#">Forgot PIN?</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="compliance-footer">
+        © 2026 STMicroelectronics. Internal Use Only. Powered by MongoDB Cluster & Leaflet Mapping Engine.
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const prototypeDatabase = {
+                "amaan@st.com": "2007",
+                "ayush@st.com": "1000",
+                "aryan@st.com": "7171",
+                "riya@st.com": "1234",
+                "kunal@st.com": "5678"
+            };
+
+            const emailInput = document.getElementById('employeeEmail');
+            const nextBtn = document.getElementById('btnNextStep');
+            const stepEmail = document.getElementById('stepEmail');
+            const stepOtp = document.getElementById('stepOtp');
+            const stepRegister = document.getElementById('stepRegister');
+            const emailError = document.getElementById('emailError');
+            const otpError = document.getElementById('otpError');
+            const cardTitle = document.getElementById('cardTitle');
+            const cardLead = document.getElementById('cardLead');
+            const otpBoxes = document.querySelectorAll('.otp-box');
+            const finalOtpValue = document.getElementById('finalOtpValue');
+            const loginForm = document.getElementById('loginPortalForm');
+
+            let currentUserIsRegistered = false;
+
+            function goToOtp(email) {
+                stepEmail.classList.add('hidden');
+                stepOtp.classList.remove('hidden');
+                cardTitle.textContent = "Enter Your PIN";
+                cardLead.textContent = `Enter your 4-digit PIN for ${email}.`;
+                cardLead.style.color = '#00a3e0';
+                otpBoxes[0].focus();
+            }
+
+            // Step 1: Check email — try hardcoded first, then MongoDB
+            nextBtn.addEventListener('click', async () => {
+                const emailValue = emailInput.value.trim().toLowerCase();
+                emailError.style.display = 'none';
+                emailInput.style.borderColor = 'var(--glass-border)';
+
+                if (prototypeDatabase.hasOwnProperty(emailValue)) {
+                    currentUserIsRegistered = false;
+                    goToOtp(emailValue);
+                    return;
+                }
+
+                nextBtn.textContent = 'Checking...';
+                nextBtn.disabled = true;
+                try {
+                    const res = await fetch(`/api/users/${encodeURIComponent(emailValue)}`);
+                    if (res.ok) {
+                        currentUserIsRegistered = true;
+                        goToOtp(emailValue);
+                    } else {
+                        emailError.textContent = 'Email not found. Register below or check your spelling.';
+                        emailError.style.display = 'block';
+                        emailInput.style.borderColor = '#ff4a4a';
+                    }
+                } catch (e) {
+                    emailError.textContent = 'Could not connect to server.';
+                    emailError.style.display = 'block';
+                } finally {
+                    nextBtn.textContent = 'Continue';
+                    nextBtn.disabled = false;
+                }
+            });
+
+            // OTP input auto-jump
+            otpBoxes.forEach((box, idx) => {
+                box.addEventListener('input', (e) => {
+                    box.value = box.value.replace(/[^0-9]/g, '');
+                    if (box.value.length === 1 && idx < otpBoxes.length - 1) {
+                        otpBoxes[idx + 1].focus();
+                    }
+                });
+                box.addEventListener('keydown', (e) => {
+                    if (e.key === 'Backspace' && box.value.length === 0 && idx > 0) {
+                        otpBoxes[idx - 1].focus();
+                    }
+                });
+            });
+
+            // Step 2: Verify PIN
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const emailKey = emailInput.value.trim().toLowerCase();
+                let pin = '';
+                otpBoxes.forEach(box => pin += box.value);
+
+                if (currentUserIsRegistered) {
+                    // Registered user — check PIN against MongoDB
+                    try {
+                        const res = await fetch('/api/users/verify-pin', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: emailKey, pin })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            sessionStorage.setItem('current_user', emailKey);
+                            window.location.href = 'role-select.html';
+                        } else {
+                            otpError.style.display = 'block';
+                            otpBoxes.forEach(b => { b.style.borderColor = '#ff4a4a'; b.value = ''; });
+                            otpBoxes[0].focus();
+                        }
+                    } catch (err) {
+                        otpError.textContent = 'Could not connect to server.';
+                        otpError.style.display = 'block';
+                    }
+                } else {
+                    // Original hardcoded user — check against prototype DB
+                    const expectedOtp = prototypeDatabase[emailKey];
+                    if (pin === expectedOtp) {
+                        otpError.style.display = 'none';
+                        sessionStorage.setItem('current_user', emailKey);
+                        fetch('/api/users/init', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: emailKey })
+                        })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.isFirstTime) {
+                                stepOtp.classList.add('hidden');
+                                document.getElementById('stepProfilePic').classList.remove('hidden');
+                                cardTitle.textContent = "Profile Setup";
+                                cardLead.textContent = "Welcome! Add a profile picture to complete your setup.";
+                            } else {
+                                window.location.href = 'role-select.html';
+                            }
+                        })
+                        .catch(() => window.location.href = 'role-select.html');
+                    } else {
+                        otpError.style.display = 'block';
+                        otpBoxes.forEach(b => { b.style.borderColor = '#ff4a4a'; b.value = ''; });
+                        otpBoxes[0].focus();
+                    }
+                }
+            });
+
+            // Profile pic step
+            document.getElementById('btnSaveProfilePic').addEventListener('click', () => {
+                const picUrl = document.getElementById('profilePicUrl').value.trim();
+                if (!picUrl) { document.getElementById('profilePicError').style.display = 'block'; return; }
+                const emailKey = emailInput.value.trim().toLowerCase();
+                fetch('/api/users/update-profile-pic', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: emailKey, profilePicUrl: picUrl })
+                })
+                .then(() => window.location.href = 'role-select.html')
+                .catch(() => window.location.href = 'role-select.html');
+            });
+
+            // --- REGISTRATION FLOW ---
+            document.getElementById('btnShowRegister').addEventListener('click', () => {
+                stepEmail.classList.add('hidden');
+                stepRegister.classList.remove('hidden');
+                cardTitle.textContent = 'Create Your Account';
+                cardLead.textContent = 'Join the ST Workspace Carpool network.';
+                cardLead.style.color = '#8892b0';
+            });
+
+            document.getElementById('btnBackToLogin').addEventListener('click', () => {
+                stepRegister.classList.add('hidden');
+                stepEmail.classList.remove('hidden');
+                cardTitle.textContent = 'Welcome Back';
+                cardLead.textContent = 'Authenticate with your secure workspace credentials.';
+                document.getElementById('regError').style.display = 'none';
+            });
+
+            document.getElementById('btnRegister').addEventListener('click', async () => {
+                const name     = document.getElementById('regName').value.trim();
+                const email    = document.getElementById('regEmail').value.trim().toLowerCase();
+                const pin      = document.getElementById('regPin').value.trim();
+                const carModel = document.getElementById('regCarModel').value.trim();
+                const fuelType = document.getElementById('regFuelType').value;
+                const carNumber = document.getElementById('regCarNumber').value.trim();
+                const regError = document.getElementById('regError');
+
+                if (!name || !email || !pin || !carModel || !fuelType || !carNumber) {
+                    regError.textContent = 'Please fill in all fields.';
+                    regError.style.display = 'block'; return;
+                }
+                if (!email.endsWith('@st.com')) {
+                    regError.textContent = 'Only @st.com email addresses are allowed.';
+                    regError.style.display = 'block'; return;
+                }
+                if (!/^\d{4}$/.test(pin)) {
+                    regError.textContent = 'PIN must be exactly 4 digits.';
+                    regError.style.display = 'block'; return;
+                }
+                if (prototypeDatabase.hasOwnProperty(email)) {
+                    regError.textContent = 'This email is already registered. Please log in instead.';
+                    regError.style.display = 'block'; return;
+                }
+
+                const btn = document.getElementById('btnRegister');
+                btn.textContent = 'Creating account...';
+                btn.disabled = true;
+                regError.style.display = 'none';
+
+                try {
+                    const res = await fetch('/api/users/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, email, pin, carModel, carFuelType: fuelType, carNumber })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        sessionStorage.setItem('current_user', email);
+                        window.location.href = 'role-select.html';
+                    } else {
+                        regError.textContent = data.error || 'Registration failed — please try again.';
+                        regError.style.display = 'block';
+                    }
+                } catch (err) {
+                    regError.textContent = 'Could not connect to server.';
+                    regError.style.display = 'block';
+                } finally {
+                    btn.textContent = 'Create Account & Enter Hub';
+                    btn.disabled = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

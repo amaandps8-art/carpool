@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST Workspace Carpool - Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* --- PREMIUM DARK THEME STYLE CORE --- */
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+        
+        body {
+            background-color: #060b14;
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- TOP HEADER NAVIGATION BAR --- */
+        header {
+            background-color: #0b111e;
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #162238;
+        }
+
+        header .brand {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #ffffff;
+        }
+
+        header .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        header .profile-pic-container {
+            width: 35px;
+            height: 35px;
+            background-color: #1e293b;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #00a8ff;
+            position: relative; /* 🆕 needed so the star badge can be positioned on top */
+        }
+
+        /* 🆕 Green Star milestone badge — shown on the avatar when total credits >= 100 */
+        .profile-star-badge {
+            position: absolute; top: -5px; right: -5px;
+            font-size: 14px; line-height: 1;
+            color: #10b981;
+            text-shadow: 0 0 6px rgba(16, 185, 129, 0.9);
+            animation: starPulse 2s ease-in-out infinite;
+        }
+        @keyframes starPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.25); }
+        }
+
+        @keyframes locationPulse {
+            0%   { box-shadow: 0 0 0 0 rgba(0, 168, 255, 0.6); }
+            70%  { box-shadow: 0 0 0 12px rgba(0, 168, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 168, 255, 0); }
+        }
+
+        header .username {
+            font-weight: 600;
+            font-size: 14px;
+            color: #e2e8f0;
+        }
+
+        header .logout-btn {
+            color: #ff4d4d;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+
+        header .logout-btn:hover {
+            text-decoration: underline;
+        }
+
+        /* 🆕 CREDITS WIDGET */
+        .credits-widget { position: relative; }
+        .credits-badge {
+            background-color: #0d1527; border: 1px solid #00a8ff; color: #00a8ff;
+            font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 20px;
+            cursor: pointer; display: flex; align-items: center; gap: 5px;
+        }
+        .credits-badge:hover { background-color: rgba(0, 168, 255, 0.1); }
+        .credits-dropdown {
+            position: absolute; top: calc(100% + 10px); right: 0; width: 290px;
+            background-color: #0d1527; border: 1px solid #1b2748; border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4); padding: 16px; z-index: 1100;
+        }
+        .credits-dropdown-section { margin-bottom: 14px; }
+        .credits-dropdown-section:last-child { margin-bottom: 0; }
+        .credits-dropdown-title {
+            font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 8px;
+        }
+        .credits-row {
+            display: flex; justify-content: space-between; font-size: 13px; color: #c8d3ea;
+            padding: 4px 0;
+        }
+        .credits-row .rank { color: #64748b; margin-right: 6px; }
+        .credits-row .value { color: #00a8ff; font-weight: 700; }
+        .credits-empty-row { font-size: 12px; color: #64748b; padding: 4px 0; }
+
+        /* 🆕 REWARDS TRACK (horizontal) */
+        .rewards-track {
+            display: flex;
+            align-items: flex-start;
+            overflow-x: auto;
+            padding: 14px 4px 10px 4px;
+        }
+        .reward-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 140px;
+            flex-shrink: 0;
+            text-align: center;
+        }
+        .reward-node-circle {
+            width: 52px; height: 52px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; background: #070c16; border: 2px solid #334155; color: #64748b;
+        }
+        .reward-node.achieved .reward-node-circle {
+            background: rgba(16, 185, 129, 0.15); border-color: #10b981; color: #10b981;
+        }
+        .reward-node-threshold { font-size: 11px; color: #64748b; font-weight: 700; margin-top: 8px; }
+        .reward-node.achieved .reward-node-threshold { color: #10b981; }
+        .reward-node-title { font-size: 12.5px; font-weight: 700; color: #e2e8f0; margin-top: 3px; }
+        .reward-node-desc { font-size: 10.5px; color: #8892b0; margin-top: 4px; line-height: 1.4; }
+        .reward-connector {
+            flex-shrink: 0; width: 50px; height: 3px; background: #23334f;
+            margin: 26px -10px 0 -10px; align-self: flex-start;
+        }
+        .reward-connector.filled { background: #10b981; }
+
+        /* --- MAIN THREE-COLUMN DESK LAYOUT --- */
+        .dashboard-container {
+            display: flex;
+            flex: 1;
+            padding: 25px;
+            gap: 20px;
+            height: calc(100vh - 68px);
+        }
+
+        .panel {
+            background-color: #0d1527;
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid #162238;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Column 1: Broadcast Form */
+        .form-panel {
+            width: 35%;
+            overflow-y: auto;
+        }
+
+        /* Column 2: Booking Activity Alerts */
+        .activity-panel {
+            width: 33%;
+            border-left: 2px solid #eab308;
+        }
+
+        /* Column 3: Leaflet Geolocation Map */
+        .map-panel {
+            width: 32%;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-subtitle {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        /* --- GRID CONTAINER FORM FIELD CONTROL UNITS --- */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .tri-split {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr 1fr;
+            gap: 10px;
+            grid-column: span 2;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .input-group input, .input-group select {
+            background-color: #070c16;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 11px 14px;
+            color: #ffffff;
+            font-size: 13px;
+            outline: none;
+            width: 100%;
+            transition: border-color 0.2s ease;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            border-color: #0087cc;
+        }
+
+        /* Highlighted input styling */
+        .input-group input.active-highlight {
+            background-color: #e0eafc;
+            color: #060b14;
+            font-weight: 600;
+            border-color: #ffffff;
+        }
+
+        .submit-btn {
+            background-color: #0087cc;
+            color: #ffffff;
+            border: none;
+            padding: 14px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 15px;
+            width: 100%;
+            transition: background-color 0.2s ease;
+        }
+
+        .submit-btn:hover {
+            background-color: #0072b0;
+        }
+
+        /* --- REAL-TIME NOTIFICATION SYSTEM BLOCKS --- */
+        .notification-card {
+            background-color: #121b2d;
+            border: 1px solid #23334f;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .notification-header {
+            font-size: 13px;
+            font-weight: 600;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .notification-route {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-left: 18px;
+        }
+
+        .action-button-row {
+            display: flex;
+            gap: 10px;
+            margin-left: 18px;
+            margin-top: 5px;
+        }
+
+        .btn-accept {
+            background-color: #10b981;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-reject {
+            background-color: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Route Display Metrics style */
+        .route-status-container {
+            grid-column: span 2;
+            margin-top: 10px;
+            padding: 16px;
+            background: linear-gradient(135deg, rgba(0, 168, 255, 0.08), rgba(0, 168, 255, 0.02));
+            border: 1px solid #00a8ff;
+            border-radius: 8px;
+        }
+        .distance-stat-label {
+            font-size: 11px;
+            color: #8892b0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        /* Weekly schedule day-picker */
+        .day-pill {
+            background-color: #070c16;
+            border: 1px solid #23334f;
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 8px 0;
+            width: 42px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .day-pill:hover { border-color: #00a8ff; }
+        .day-pill.active {
+            background-color: #00a8ff;
+            border-color: #00a8ff;
+            color: #020c1b;
+        }
+        .schedule-type-row {
+            display: flex; gap: 18px; font-size: 13px; color: #c8d3ea; align-items: center;
+        }
+        .schedule-type-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">ST WORKSPACE CARPOOL</div>
+        <div class="user-profile">
+            <div class="credits-widget" id="creditsWidget">
+                <button class="credits-badge" id="creditsBadgeBtn">🪙 <span id="creditsBadgeValue">--</span></button>
+                <div class="credits-dropdown" id="creditsDropdown" style="display: none;">
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">Your Credits</div>
+                        <div class="credits-row"><span>🚗 Driver Credits</span><span class="value" id="myDriverCredits">0</span></div>
+                        <div class="credits-row"><span>🧍 Passenger Credits</span><span class="value" id="myPassengerCredits">0</span></div>
+                    </div>
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">🏆 Top Drivers</div>
+                        <div id="topDriversList"></div>
+                    </div>
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">🏆 Top Passengers</div>
+                        <div id="topPassengersList"></div>
+                    </div>
+                    <button id="openRewardsBtn" style="width: 100%; background: #0d1527; border: 1px solid #00a8ff; color: #00a8ff; font-weight: 700; font-size: 12px; padding: 9px; border-radius: 6px; cursor: pointer;">🎁 View Rewards</button>
+                </div>
+            </div>
+            <a href="passenger.html" style="color: #8892b0; font-size: 12px; text-decoration: none; margin-right: 14px; border: 1px solid rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 6px;">🧭 Look for a Ride</a>
+            <div class="profile-pic-container" id="profileIconBtn" style="cursor: pointer;" title="View My Rides">
+                <span style="color: #00a8ff; font-size: 12px; font-weight: bold;" id="initialsAvatar">--</span>
+            </div>
+            <div class="username" id="headerUsername">Loading...</div>
+            <a class="logout-btn" href="welcome.html">Logout</a>
+        </div>
+    </header>
+
+    
+    <div id="myRidesModalOverlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: #0d1527; border: 1px solid #1b2748; border-radius: 12px; width: 90%; max-width: 720px; max-height: 80vh; display: flex; flex-direction: column; padding: 25px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <div style="font-size: 18px; font-weight: 700;">🗂️ My Rides</div>
+                <button id="closeMyRidesModal" style="background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="font-size: 13px; color: #64748b; margin-bottom: 18px;">Every ride you've broadcast, including ones no longer visible to passengers.</div>
+            <div id="myRidesList" style="overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+                <p style="color: #64748b; font-size: 13px; text-align: center; padding: 20px 0;">Loading your rides...</p>
+            </div>
+        </div>
+    </div>
+
+    
+    <div id="rewardsModalOverlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: #0d1527; border: 1px solid #1b2748; border-radius: 12px; width: 95%; max-width: 940px; max-height: 85vh; overflow-y: auto; padding: 25px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <div style="font-size: 18px; font-weight: 700;">🎁 Green Rewards Program</div>
+                <button id="closeRewardsModal" style="background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="font-size: 13px; color: #64748b; margin-bottom: 20px;">Earn credits by driving or riding — unlock rewards as your total grows.</div>
+            <div style="text-align: center; margin-bottom: 10px;">
+                <div style="font-size: 11px; color: #8892b0; text-transform: uppercase; letter-spacing: 1px;">Your Total Credits</div>
+                <div id="rewardsTotalCredits" style="font-size: 34px; font-weight: 800; color: #00a8ff;">--</div>
+            </div>
+            <div class="rewards-track" id="rewardsTrack"></div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        
+        <div class="panel form-panel">
+            <div class="panel-title">🚗 Publish Your Ride</div>
+            <div class="panel-subtitle">Publish your vehicle trajectory directly to MongoDB.</div>
+            
+            <form id="rideForm">
+                <div class="form-grid">
+                    
+                    <input type="hidden" id="manualLat" value="28.4744">
+                    <input type="hidden" id="manualLng" value="77.5030">
+
+                    <div class="input-group">
+                        <label>Driver Name</label>
+                        <input type="text" id="driverName" readonly style="opacity: 0.8; cursor: not-allowed;" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Vehicle Plate Registration</label>
+                        <input type="text" id="carNumber" value="UP 16 DN 1359" required>
+                    </div>
+
+                    <div class="input-group full-width" style="grid-column: span 2;">
+                        <label>Starting Location / Society</label>
+                        <input type="text" class="active-highlight" id="startLocation" value="Alpha 2" placeholder="Type origin location & press Enter..." required>
+                    </div>
+
+                    <div class="input-group full-width" style="grid-column: span 2;">
+                        <label>Target Destination</label>
+                        <input type="text" class="active-highlight" id="endLocation" value="ST Office Main Gate" placeholder="Type target destination & press Enter..." required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Halt Stop 1 (Optional)</label>
+                        <input type="text" id="viaStop1" placeholder="e.g. Alpha 1 Metro">
+                    </div>
+                    <div class="input-group">
+                        <label>Halt Stop 2 (Optional)</label>
+                        <input type="text" id="viaStop2" placeholder="e.g. Pari Chowk">
+                    </div>
+
+                    <div class="input-group">
+                        <label>Schedule Type</label>
+                        <div class="schedule-type-row">
+                            <label><input type="radio" name="scheduleType" value="once" id="scheduleOnce" checked> One-time ride</label>
+                            <label><input type="radio" name="scheduleType" value="recurring" id="scheduleRecurring"> Weekly schedule</label>
+                        </div>
+                    </div>
+
+                    <div class="input-group" id="onceDateGroup">
+                        <label>Commute Date</label>
+                        <input type="date" id="commuteDate" value="2026-06-16">
+                    </div>
+
+                    <div class="input-group" id="weeklyDaysGroup" style="display: none;">
+                        <label>Repeats On</label>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="weekdayPicker">
+                            <button type="button" class="day-pill" data-day="Sun">Sun</button>
+                            <button type="button" class="day-pill" data-day="Mon">Mon</button>
+                            <button type="button" class="day-pill" data-day="Tue">Tue</button>
+                            <button type="button" class="day-pill" data-day="Wed">Wed</button>
+                            <button type="button" class="day-pill" data-day="Thu">Thu</button>
+                            <button type="button" class="day-pill" data-day="Fri">Fri</button>
+                            <button type="button" class="day-pill" data-day="Sat">Sat</button>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Departure Time</label>
+                        <input type="time" id="departureTime" required>
+                    </div>
+
+                    <div class="tri-split">
+                        <div class="input-group">
+                            <label>Vehicle Model / Car Name</label>
+                            <input type="text" id="carModel" value="Mahindra XUV 700" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Car Fuel Type</label>
+                            <select id="carFuelType">
+                                <option value="Petrol">Petrol</option>
+                                <option value="Diesel">Diesel</option>
+                                <option value="CNG">CNG</option>
+                                <option value="EV">EV</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Available Seats</label>
+                            <input type="number" id="seats" value="3" min="0" required>
+                        </div>
+                    </div>
+
+                    <div class="route-status-container" id="routeStatusContainer" style="display: none;">
+                        <div class="distance-stat-label">🛣️ Total Trip Distance</div>
+                        <div id="distanceDisplay" style="font-weight: 800; color: #00a8ff; text-align: center; font-size: 22px;">
+                            -- KM
+                        </div>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="submit-btn">Broadcast Active Route to Database</button>
+            </form>
+        </div>
+
+        <div class="panel activity-panel">
+            <div class="panel-title">📫 Booking Activity & Seat Alerts</div>
+            <div class="panel-subtitle">Manage incoming co-rider reservation requests in real time.</div>
+            
+            <div id="notificationFeed">
+                <p style="color: #64748b; font-size: 13px; text-align: center; padding: 20px 0;" id="noNotificationsMsg">No active requests right now.</p>
+            </div>
+        </div>
+
+        <div class="panel map-panel">
+            <div id="map"></div>
+        </div>
+
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script>
+        const currentUserEmail = sessionStorage.getItem('current_user');
+        if (!currentUserEmail) {
+            window.location.href = 'welcome.html';
+        }
+        function deriveDisplayName(email) {
+            if (!email) return 'Guest';
+            const namePart = email.split('@')[0].replace(/[._]/g, ' ');
+            return namePart.replace(/\b\w/g, c => c.toUpperCase());
+        }
+        const myDisplayName = deriveDisplayName(currentUserEmail);
+        document.getElementById('driverName').value = myDisplayName;
+        document.getElementById('headerUsername').textContent = myDisplayName;
+        document.getElementById('initialsAvatar').textContent = myDisplayName.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+        const EMPLOYEE_VEHICLES = {
+            'Amaan':  { carModel: 'Mahindra XUV 700',       carFuelType: 'Petrol',  carNumber: 'UP 16 DN 1359' },
+            'Aryan':  { carModel: 'Maruti E-Vitara',         carFuelType: 'EV',      carNumber: 'UP 16 GS 7213' },
+            'Kunal':  { carModel: 'Kia Seltos',              carFuelType: 'Diesel',  carNumber: 'HR 51 BA 7822' },
+            'Riya':   { carModel: 'Tata Tiago I-CNG',        carFuelType: 'CNG',     carNumber: 'DL 5C 9753'    },
+            'Ayush':  { carModel: 'Volkswagen Virtus',       carFuelType: 'Petrol',  carNumber: 'UK 21 GU 8248' }
+        };
+
+        const firstName = myDisplayName.split(' ')[0];
+        const myVehicle = EMPLOYEE_VEHICLES[firstName];
+        if (myVehicle) {
+            document.getElementById('carModel').value = myVehicle.carModel;
+            document.getElementById('carFuelType').value = myVehicle.carFuelType;
+            document.getElementById('carNumber').value = myVehicle.carNumber;
+        }
+
+        fetch(`/api/users/${encodeURIComponent(currentUserEmail)}`)
+            .then(r => r.json())
+            .then(user => {
+                if (user.carModel) document.getElementById('carModel').value = user.carModel;
+                if (user.carFuelType) document.getElementById('carFuelType').value = user.carFuelType;
+                if (user.carNumber) document.getElementById('carNumber').value = user.carNumber;
+                if (user.name) {
+                    document.getElementById('driverName').value = user.name;
+                    document.getElementById('headerUsername').textContent = user.name;
+                    document.getElementById('initialsAvatar').textContent = user.name.split(' ').map(p => p[0]).join('').slice(0,2).toUpperCase();
+                }
+            })
+            .catch(() => {});
+
+        const map = L.map('map').setView([28.4744, 77.5030], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        let rideCoordinates = { start: null, viaStop1: null, viaStop2: null, end: null };
+        let mapMarkers = { start: null, viaStop1: null, viaStop2: null, end: null };
+
+        let passengerMarkerCount = 0;
+        const passengerMarkersByName = {};
+
+        function addPassengerMarker(coords, passengerName, etaMinutes) {
+            if (passengerMarkersByName[passengerName]) return;
+
+            passengerMarkerCount += 1;
+            const label = `P-${passengerMarkerCount}`;
+            const etaText = (etaMinutes !== null && etaMinutes !== undefined)
+                ? `${etaMinutes} min` : '...';
+
+            const passengerIcon = L.divIcon({
+                html: `<div style="background:#10b981; color:#020c1b; border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-weight:800; font-family:sans-serif; border:2px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.4); font-size:11px;">${label}</div>`,
+                className: 'custom-passenger-icon',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+
+            const marker = L.marker([coords.lat, coords.lng], { icon: passengerIcon }).addTo(map);
+
+            marker.bindPopup(`
+                <div style="font-family:sans-serif; min-width:140px;">
+                    <div style="font-weight:800; font-size:13px; margin-bottom:4px;">${label}: ${passengerName}</div>
+                    <div style="font-size:12px; color:#10b981;">🕒 ETA: <b>${etaText}</b></div>
+                    <div style="font-size:11px; color:#888; margin-top:2px;">from your start point</div>
+                </div>
+            `, { autoClose: false, closeOnClick: false }).openPopup();
+
+            marker.bindTooltip(`${label}: ${passengerName} · ETA ${etaText}`, { permanent: false, direction: 'top' });
+            passengerMarkersByName[passengerName] = marker;
+        }
+
+        let routePolyline = null;
+        let calculatedDistance = 0;
+
+        function decodePolyline(encoded) {
+            let points = [];
+            let index = 0, len = encoded.length;
+            let lat = 0, lng = 0;
+            while (index < len) {
+                let b, shift = 0, result = 0;
+                do {
+                    b = encoded.charCodeAt(index++) - 63;
+                    result |= (b & 0x1f) << shift;
+                    shift += 5;
+                } while (b >= 0x20);
+                let dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+                lat += dlat;
+                shift = 0;
+                result = 0;
+                do {
+                    b = encoded.charCodeAt(index++) - 63;
+                    result |= (b & 0x1f) << shift;
+                    shift += 5;
+                } while (b >= 0x20);
+                let dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+                lng += dlng;
+                points.push([lat / 1e5, lng / 1e5]);
+            }
+            return points;
+        }
+
+        async function geocodeField(fieldId, coordKey) {
+            let addressText = document.getElementById(fieldId).value.trim();
+            if (!addressText || addressText === "Fetching location details...") {
+                rideCoordinates[coordKey] = null;
+                if (mapMarkers[coordKey]) {
+                    map.removeLayer(mapMarkers[coordKey]);
+                    mapMarkers[coordKey] = null;
+                }
+                calculateRouteCorridor();
+                return;
+            }
+
+            try {
+                const biasLat = 28.4744;
+                const biasLng = 77.5030;
+
+                const response = await fetch(`/api/maps/geocode?address=${encodeURIComponent(addressText)}&biasLat=${biasLat}&biasLng=${biasLng}`);
+                const data = await response.json();
+
+                if (data.success && data.lat && data.lng) {
+                    rideCoordinates[coordKey] = { lat: data.lat, lng: data.lng };
+
+                    if (coordKey === 'start') {
+                        document.getElementById('manualLat').value = data.lat;
+                        document.getElementById('manualLng').value = data.lng;
+                    }
+
+                    updateMarkerOnMap(coordKey, [data.lat, data.lng], data.formatted_address || addressText);
+                    await calculateRouteCorridor();
+                } else {
+                    console.warn(`Geocoder could not resolve coordinates for entry entity keys: ${coordKey}`);
+                }
+            } catch (err) {
+                console.error(`Geocoding proxy connection pipeline interrupted for key: ${coordKey}`, err);
+            }
+        }
+
+        function updateMarkerOnMap(key, coords, title) {
+            const homeIcon = L.divIcon({
+                html: `<div style="font-size: 26px; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.5));">🏠</div>`,
+                className: 'custom-map-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 28]
+            });
+
+            const destinationIcon = L.divIcon({
+                html: `<div style="font-size: 26px; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.5));">📍</div>`,
+                className: 'custom-map-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 28]
+            });
+
+            const halt1Icon = L.divIcon({
+                html: `<div style="background: #eab308; color: #070c16; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-family: sans-serif; border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.4); font-size: 12px;">1</div>`,
+                className: 'custom-halt-icon',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            const halt2Icon = L.divIcon({
+                html: `<div style="background: #eab308; color: #070c16; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-family: sans-serif; border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.4); font-size: 12px;">2</div>`,
+                className: 'custom-halt-icon',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            let markerOptions = { draggable: true };
+
+            if (key === 'start') markerOptions.icon = homeIcon;
+            else if (key === 'end') markerOptions.icon = destinationIcon;
+            else if (key === 'viaStop1') markerOptions.icon = halt1Icon;
+            else if (key === 'viaStop2') markerOptions.icon = halt2Icon;
+
+            if (mapMarkers[key]) {
+                mapMarkers[key].setLatLng(coords);
+                if (markerOptions.icon) {
+                    mapMarkers[key].setIcon(markerOptions.icon);
+                }
+            } else {
+                mapMarkers[key] = L.marker(coords, markerOptions).addTo(map);
+
+                mapMarkers[key].on('dragend', async function(event) {
+                    const updatedPos = event.target.getLatLng();
+                    rideCoordinates[key] = { lat: updatedPos.lat, lng: updatedPos.lng };
+
+                    if (key === 'start') {
+                        document.getElementById('manualLat').value = updatedPos.lat.toFixed(6);
+                        document.getElementById('manualLng').value = updatedPos.lng.toFixed(6);
+                    }
+
+                    await reverseGeocodeFromCoords(updatedPos.lat, updatedPos.lng, key);
+                });
+            }
+            mapMarkers[key].bindPopup(`<b>${key.toUpperCase()}:</b><br>${title}`).openPopup();
+            fitActiveMapBoundaries();
+        }
+
+        function fitActiveMapBoundaries() {
+            const activeCoords = Object.values(mapMarkers).filter(m => m !== null).map(m => m.getLatLng());
+            if (activeCoords.length > 0) {
+                const bounds = L.latLngBounds(activeCoords);
+                map.fitBounds(bounds, { padding: [40, 40] });
+            }
+        }
+
+        map.on('click', async function(e) {
+            const { lat, lng } = e.latlng;
+            document.getElementById('manualLat').value = lat.toFixed(6);
+            document.getElementById('manualLng').value = lng.toFixed(6);
+            rideCoordinates.start = { lat, lng };
+            updateMarkerOnMap('start', [lat, lng], "Selected via Map Click Interface Pin Drop");
+            await reverseGeocodeFromCoords(lat, lng, 'start');
+        });
+
+        const STOP_INPUT_IDS = { start: 'startLocation', viaStop1: 'viaStop1', viaStop2: 'viaStop2', end: 'endLocation' };
+        async function reverseGeocodeFromCoords(lat, lng, targetKey) {
+            const targetInputId = STOP_INPUT_IDS[targetKey] || 'startLocation';
+            const addressInput = document.getElementById(targetInputId);
+            const originalValue = addressInput.value;
+            addressInput.value = "Fetching location details...";
+
+            try {
+                const response = await fetch(`/api/maps/reverse-geocode?lat=${lat}&lng=${lng}`);
+                const data = await response.json();
+                if (data.success && data.address) {
+                    addressInput.value = data.address;
+                    mapMarkers[targetKey].getPopup().setContent(`<b>${targetKey.toUpperCase()}:</b><br>${data.address}`).openOn(map);
+                    await calculateRouteCorridor();
+                } else {
+                    addressInput.value = `Dropped Pin at (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                }
+            } catch (err) {
+                addressInput.value = originalValue || "Error resolving location address";
+            }
+        }
+
+        async function calculateRouteCorridor() {
+            if (!rideCoordinates.start || !rideCoordinates.end) {
+                document.getElementById('routeStatusContainer').style.display = 'none';
+                if (routePolyline) { map.removeLayer(routePolyline); routePolyline = null; }
+                calculatedDistance = 0;
+                return;
+            }
+
+            const stopsSequenceArray = [];
+            stopsSequenceArray.push(rideCoordinates.start);
+            if (rideCoordinates.viaStop1) stopsSequenceArray.push(rideCoordinates.viaStop1);
+            if (rideCoordinates.viaStop2) stopsSequenceArray.push(rideCoordinates.viaStop2);
+            stopsSequenceArray.push(rideCoordinates.end);
+
+            try {
+                const distanceEl = document.getElementById('distanceDisplay');
+                document.getElementById('routeStatusContainer').style.display = 'block';
+                distanceEl.style.fontSize = '13px';
+                distanceEl.style.fontWeight = '600';
+                distanceEl.innerText = "🔄 Calculating optimal route...";
+
+                const response = await fetch('/api/maps/optimize-route', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        shiftType: "custom",
+                        stops: stopsSequenceArray
+                    })
+                });
+
+                const routeData = await response.json();
+
+                if (routeData.success && routeData.optimizedStops) {
+                    const rawOlaData = routeData.optimizedStops;
+                    let totalDistanceMeters = 0;
+                    let overviewPolylineString = "";
+
+                    if (rawOlaData.routes && rawOlaData.routes[0]) {
+
+                        const legs = rawOlaData.routes[0].legs || [];
+                        totalDistanceMeters = legs.reduce((sum, leg) => sum + (leg.distance || 0), 0);
+                        overviewPolylineString = rawOlaData.routes[0].overview_polyline || "";
+                    }
+
+                    calculatedDistance = parseFloat((totalDistanceMeters / 1000).toFixed(2));
+                    distanceEl.style.fontSize = '22px';
+                    distanceEl.style.fontWeight = '800';
+                    distanceEl.innerText = `${calculatedDistance} KM`;
+
+                    if (overviewPolylineString) {
+                        const pointVectors = decodePolyline(overviewPolylineString);
+                        if (routePolyline) { map.removeLayer(routePolyline); }
+                        routePolyline = L.polyline(pointVectors, { color: '#00a8ff', weight: 5, opacity: 0.85 }).addTo(map);
+                        map.fitBounds(routePolyline.getBounds(), { padding: [35, 35] });
+                    }
+                } else {
+                    distanceEl.style.fontSize = '13px';
+                    distanceEl.style.fontWeight = '600';
+                    distanceEl.innerText = "⚠️ Route linked but structure matrices skipped.";
+                    calculatedDistance = 0;
+                }
+            } catch (err) {
+                console.error("Route calculation error:", err);
+                const distanceEl = document.getElementById('distanceDisplay');
+                distanceEl.style.fontSize = '13px';
+                distanceEl.style.fontWeight = '600';
+                distanceEl.innerText = "❌ Failed to link computational mapping matrices.";
+                calculatedDistance = 0;
+            }
+        }
+
+        const inputHooks = [
+            { id: 'startLocation', key: 'start' },
+            { id: 'viaStop1', key: 'viaStop1' },
+            { id: 'viaStop2', key: 'viaStop2' },
+            { id: 'endLocation', key: 'end' }
+        ];
+
+        inputHooks.forEach(hook => {
+            const el = document.getElementById(hook.id);
+            if (el) {
+                el.addEventListener('blur', () => geocodeField(hook.id, hook.key));
+                el.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') { e.preventDefault(); geocodeField(hook.id, hook.key); }
+                });
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            geocodeField('startLocation', 'start');
+            geocodeField('endLocation', 'end');
+        });
+
+        const onceDateGroup = document.getElementById('onceDateGroup');
+        const weeklyDaysGroup = document.getElementById('weeklyDaysGroup');
+        const commuteDateInput = document.getElementById('commuteDate');
+        let selectedWeeklyDays = [];
+
+        function applyScheduleTypeVisibility() {
+            const isRecurringSelected = document.getElementById('scheduleRecurring').checked;
+            onceDateGroup.style.display = isRecurringSelected ? 'none' : 'flex';
+            weeklyDaysGroup.style.display = isRecurringSelected ? 'flex' : 'none';
+
+            commuteDateInput.required = !isRecurringSelected;
+        }
+        document.getElementById('scheduleOnce').addEventListener('change', applyScheduleTypeVisibility);
+        document.getElementById('scheduleRecurring').addEventListener('change', applyScheduleTypeVisibility);
+        applyScheduleTypeVisibility();
+
+        document.querySelectorAll('.day-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                const day = pill.dataset.day;
+                pill.classList.toggle('active');
+                if (pill.classList.contains('active')) {
+                    selectedWeeklyDays.push(day);
+                } else {
+                    selectedWeeklyDays = selectedWeeklyDays.filter(d => d !== day);
+                }
+            });
+        });
+
+        document.getElementById('rideForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const isRecurringRide = document.getElementById('scheduleRecurring').checked;
+            if (isRecurringRide && selectedWeeklyDays.length === 0) {
+                alert("Pick at least one day for the weekly schedule (e.g. Mon, Wed, Fri).");
+                return;
+            }
+
+            const ridePayload = {
+                driverName: document.getElementById('driverName').value,
+                driverEmail: currentUserEmail,
+                carNumber: document.getElementById('carNumber').value,
+                startLocation: document.getElementById('startLocation').value,
+                viaStop1: document.getElementById('viaStop1').value,
+                viaStop2: document.getElementById('viaStop2').value,
+                endLocation: document.getElementById('endLocation').value,
+
+                isRecurring: isRecurringRide,
+                weeklyDays: isRecurringRide ? selectedWeeklyDays : [],
+                date: isRecurringRide ? '' : document.getElementById('commuteDate').value,
+                time: document.getElementById('departureTime').value,
+                carType: document.getElementById('carModel').value,
+                carFuelType: document.getElementById('carFuelType').value,
+                seats: parseInt(document.getElementById('seats').value),
+                distance: calculatedDistance,
+                coordinates: rideCoordinates.start ? { lat: rideCoordinates.start.lat, lng: rideCoordinates.start.lng } : {
+                    lat: parseFloat(document.getElementById('manualLat').value),
+                    lng: parseFloat(document.getElementById('manualLng').value)
+                },
+
+                viaStop1Coordinates: rideCoordinates.viaStop1 || { lat: null, lng: null },
+                viaStop2Coordinates: rideCoordinates.viaStop2 || { lat: null, lng: null },
+                endCoordinates: rideCoordinates.end || { lat: null, lng: null }
+            };
+
+            try {
+                const response = await fetch('/api/rides/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ridePayload)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert("🚀 Core Trajectory Synchronized directly to MongoDB Cloud successfully!");
+
+                    selectedWeeklyDays = [];
+                    document.querySelectorAll('.day-pill.active').forEach(p => p.classList.remove('active'));
+                }
+            } catch (err) {
+                alert("Database transactional layer failure.");
+            }
+        });
+
+        const socket = io();
+        const notificationFeed = document.getElementById('notificationFeed');
+        const noNotificationsMsg = document.getElementById('noNotificationsMsg');
+
+        function renderNotificationCard({ rideId, passengerName, passengerEmail, alertText, notificationText, startLocation, endLocation, passengerCoordinates }) {
+            if (noNotificationsMsg) noNotificationsMsg.style.display = 'none';
+
+            const cardId = `notif-${rideId}-${passengerName}`.replace(/\s+/g, '_');
+            if (document.getElementById(cardId)) return;
+
+            const card = document.createElement('div');
+            card.className = 'notification-card';
+            card.id = cardId;
+            card.innerHTML = `
+                <div class="notification-header">
+                    🔔 <span><b>${passengerName}</b> wants to book a seat in your car</span>
+                </div>
+                <div style="margin: 6px 0 4px 0; padding: 7px 10px; background: rgba(0,168,255,0.08); border-radius: 6px; border-left: 2px solid #00a8ff;">
+                    <div style="font-size: 12px; color: #e2e8f0; font-weight: 600;">👤 ${passengerName}</div>
+                    <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">✉️ ${passengerEmail || 'Email not available'}</div>
+                </div>
+                <div class="notification-route">
+                    Route: ${startLocation} &rarr; ${endLocation}
+                </div>
+                <div class="action-button-row">
+                    <button class="btn-accept">Accept Booking</button>
+                    <button class="btn-reject">Reject</button>
+                </div>
+            `;
+
+            card.querySelector('.btn-accept').addEventListener('click', () => resolveBooking(rideId, passengerName, 'Accept', notificationText, card, passengerCoordinates));
+            card.querySelector('.btn-reject').addEventListener('click', () => resolveBooking(rideId, passengerName, 'Reject', notificationText, card, passengerCoordinates));
+
+            notificationFeed.appendChild(card);
+        }
+
+        async function resolveBooking(rideId, passengerName, actionType, notificationText, cardEl, passengerCoordinates) {
+            try {
+                const response = await fetch('/api/rides/action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rideId, passengerName, actionType, notificationText })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    cardEl.remove();
+                    if (!notificationFeed.querySelector('.notification-card')) {
+                        noNotificationsMsg.style.display = 'block';
+                    }
+
+                    if (actionType === 'Accept' && passengerCoordinates && passengerCoordinates.lat !== null && passengerCoordinates.lat !== undefined) {
+                        addPassengerMarker(passengerCoordinates, passengerName, result.etaMinutes);
+                    }
+                } else {
+                    alert('Could not process this booking action — it may have already been resolved.');
+                }
+            } catch (err) {
+                console.error('Booking action failed:', err);
+                alert('Booking action failed — check your connection.');
+            }
+        }
+
+        socket.on('newBooking', (data) => {
+            if (data.driverName !== myDisplayName) return;
+            renderNotificationCard({
+                rideId: data.rideId,
+                passengerName: data.passengerName,
+                passengerEmail: data.passengerEmail,
+                alertText: data.alertText,
+                notificationText: data.legacyNotificationText,
+                startLocation: data.startLocation,
+                endLocation: data.endLocation,
+                passengerCoordinates: data.passengerCoordinates
+            });
+        });
+
+        async function loadExistingPendingBookings() {
+            try {
+                const response = await fetch('/api/rides/all');
+                const rides = await response.json();
+                const myRides = rides.filter(r => r.driverName === myDisplayName);
+
+                myRides.forEach(ride => {
+                    (ride.bookings || []).forEach(booking => {
+                        if (booking.status === 'Pending') {
+                            const matchingNotification = (ride.notifications || [])
+                                .find(n => n.startsWith(`${booking.passengerName} booked a seat`));
+                            if (!matchingNotification) return;
+
+                            renderNotificationCard({
+                                rideId: ride._id,
+                                passengerName: booking.passengerName,
+                                passengerEmail: booking.passengerEmail,
+                                notificationText: matchingNotification,
+                                startLocation: ride.startLocation,
+                                endLocation: ride.endLocation,
+                                passengerCoordinates: booking.passengerCoordinates
+                            });
+                        } else if (booking.status === 'Accepted') {
+
+                            if (booking.passengerCoordinates && booking.passengerCoordinates.lat !== null && booking.passengerCoordinates.lat !== undefined) {
+                                addPassengerMarker(booking.passengerCoordinates, booking.passengerName, booking.etaMinutes);
+                            }
+                        }
+                    });
+                });
+            } catch (err) {
+                console.error('Failed to load existing bookings:', err);
+            }
+        }
+        loadExistingPendingBookings();
+
+        const myRidesModalOverlay = document.getElementById('myRidesModalOverlay');
+        const myRidesList = document.getElementById('myRidesList');
+
+        document.getElementById('profileIconBtn').addEventListener('click', () => {
+            myRidesModalOverlay.style.display = 'flex';
+            loadMyRides();
+        });
+        document.getElementById('closeMyRidesModal').addEventListener('click', () => {
+            myRidesModalOverlay.style.display = 'none';
+        });
+        myRidesModalOverlay.addEventListener('click', (e) => {
+            if (e.target === myRidesModalOverlay) myRidesModalOverlay.style.display = 'none';
+        });
+
+        function isRideExpired(ride) {
+
+            if (ride.isRecurring) return false;
+            const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+            return ride.date < todayIST;
+        }
+
+        const BOOKING_STATUS_COLOR = { Pending: '#eab308', Accepted: '#10b981', Rejected: '#ef4444', Cancelled: '#64748b' };
+
+        async function loadMyRides() {
+            myRidesList.innerHTML = '<p style="color: #64748b; font-size: 13px; text-align: center; padding: 20px 0;">Loading your rides...</p>';
+            try {
+                const response = await fetch('/api/rides/all');
+                const rides = await response.json();
+                const myRides = rides
+                    .filter(r => r.driverName === myDisplayName)
+                    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+                if (myRides.length === 0) {
+                    myRidesList.innerHTML = '<p style="color: #64748b; font-size: 13px; text-align: center; padding: 20px 0;">No rides broadcast yet.</p>';
+                    return;
+                }
+
+                myRidesList.innerHTML = '';
+                myRides.forEach(ride => {
+                    const expired = isRideExpired(ride);
+                    const frozen = !!ride.isFrozen;
+                    const started = !!ride.isStarted;
+                    const completed = !!ride.isCompleted;
+                    const routeParts = [ride.startLocation];
+                    if (ride.viaStop1) routeParts.push(ride.viaStop1);
+                    if (ride.viaStop2) routeParts.push(ride.viaStop2);
+                    routeParts.push(ride.endLocation);
+
+                    let statusBadgeHtml;
+                    if (completed) {
+                        statusBadgeHtml = `<span style="font-size:10.5px; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; background:rgba(16,185,129,0.15); color:#10b981; border:1px solid #10b981;">✅ COMPLETED</span>`;
+                    } else if (started) {
+                        statusBadgeHtml = `<span style="font-size:10.5px; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; background:rgba(234,179,8,0.15); color:#eab308; border:1px solid #eab308; animation: starPulse 1.5s infinite;">🚗 EN ROUTE</span>`;
+                    } else if (frozen) {
+                        statusBadgeHtml = `<span style="font-size:10.5px; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; background:rgba(0,168,255,0.15); color:#00a8ff; border:1px solid #00a8ff;">🧊 FROZEN</span>`;
+                    } else if (expired) {
+                        statusBadgeHtml = `<span style="font-size:10.5px; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; background:rgba(100,116,139,0.15); color:#94a3b8; border:1px solid #64748b;">EXPIRED</span>`;
+                    } else {
+                        statusBadgeHtml = `<span style="font-size:10.5px; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; background:rgba(16,185,129,0.15); color:#10b981; border:1px solid #10b981;">ACTIVE</span>`;
+                    }
+
+                    const bookingsHtml = (ride.bookings && ride.bookings.length > 0)
+                        ? ride.bookings.map(b => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:5px 0; color:#c8d3ea; border-bottom: 1px solid #1e293b;">
+                                <div>
+                                    <span style="font-weight:600;">${b.passengerName}</span>
+                                    ${b.passengerEmail ? `<br><span style="font-size:11px; color:#64748b;">✉️ ${b.passengerEmail}</span>` : ''}
+                                </div>
+                                <span style="text-align:right;">
+                                    <span style="color:${BOOKING_STATUS_COLOR[b.status] || '#94a3b8'}; font-weight:700;">${b.status}${b.etaMinutes ? ' · ETA ' + b.etaMinutes + 'm' : ''}</span>
+                                    ${(b.status === 'Accepted' && b.creditsEarned > 0) ? `<br><span style="color:#eab308; font-size:11px;">🪙 ${b.creditsEarned} credits · 🌍 ${b.emissionSavedKg} kg saved</span>` : ''}
+                                    ${(b.status === 'Accepted' && b.creditsEarned === 0) ? `<br><span style="font-size:11px; color:#64748b;">Credits pending ride completion</span>` : ''}
+                                </span>
+                            </div>`).join('')
+                        : '<div style="font-size:12px; color:#64748b;">No booking requests yet.</div>';
+
+                    const driverStatsHtml = completed
+                        ? `<span style="color:#10b981; font-weight:700;">🪙 ${ride.driverCreditsEarned} driver credits earned</span>`
+                        : frozen
+                            ? `<span style="color:#64748b;">🪙 Driver credits pending — complete the ride to earn</span>`
+                            : `<span style="color:#64748b;">🪙 Freeze booking first, then start the ride</span>`;
+
+                    let actionBtnsHtml = '';
+                    if (!expired && !completed) {
+                        if (!frozen) {
+                            actionBtnsHtml = `<button class="freeze-btn" data-ride-id="${ride._id}" style="width:100%; background:#0d1527; border:1px solid #00a8ff; color:#00a8ff; font-weight:700; font-size:12.5px; padding:9px; border-radius:6px; cursor:pointer; margin-top:8px;">🧊 Freeze Booking</button>`;
+                        } else if (frozen && !started) {
+                            actionBtnsHtml = `<button class="start-ride-btn" data-ride-id="${ride._id}" style="width:100%; background:rgba(234,179,8,0.15); border:1px solid #eab308; color:#eab308; font-weight:700; font-size:12.5px; padding:9px; border-radius:6px; cursor:pointer; margin-top:8px;">🚗 Start Ride</button>`;
+                        } else if (started) {
+                            actionBtnsHtml = `
+                                <div style="font-size:11.5px; color:#eab308; padding:6px 0; text-align:center;">📡 GPS tracking active — auto-completing on arrival</div>
+                                <button class="complete-ride-btn" data-ride-id="${ride._id}" style="width:100%; background:rgba(16,185,129,0.15); border:1px solid #10b981; color:#10b981; font-weight:700; font-size:12.5px; padding:9px; border-radius:6px; cursor:pointer; margin-top:6px;">✅ Mark as Complete</button>
+                            `;
+                        }
+                    }
+
+                    const card = document.createElement('div');
+                    card.style.cssText = 'background:#121b2d; border:1px solid #23334f; border-radius:10px; padding:16px 18px;';
+                    card.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+                            <div style="font-size:13px; color:#c8d3ea;">${routeParts.join(' &rarr; ')}</div>
+                            ${statusBadgeHtml}
+                        </div>
+                        <div style="font-size:11.5px; color:#64748b; margin-bottom:10px;">${ride.isRecurring ? '🔁 Weekly: ' + (ride.weeklyDays || []).join(', ') : ride.date} · ${ride.time} · ${ride.seats}/${ride.totalSeats} seats left · ${ride.carType} (${ride.carFuelType})</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:8px 0; border-top:1px solid #1e293b; border-bottom:1px solid #1e293b; margin-bottom:8px;">
+                            ${driverStatsHtml}
+                            <span style="color:#10b981; font-weight:700;">🌍 ${ride.totalEmissionSavedKg || 0} kg CO₂e saved</span>
+                        </div>
+                        <div style="margin-bottom:4px;">${bookingsHtml}</div>
+                        ${actionBtnsHtml}
+                    `;
+                    myRidesList.appendChild(card);
+                });
+
+                document.querySelectorAll('.freeze-btn').forEach(btn => {
+                    btn.addEventListener('click', () => freezeRideBooking(btn.dataset.rideId));
+                });
+                document.querySelectorAll('.start-ride-btn').forEach(btn => {
+                    btn.addEventListener('click', () => startRide(btn.dataset.rideId));
+                });
+                document.querySelectorAll('.complete-ride-btn').forEach(btn => {
+                    btn.addEventListener('click', () => manualCompleteRide(btn.dataset.rideId));
+                });
+            } catch (err) {
+                console.error('Failed to load my rides:', err);
+                myRidesList.innerHTML = '<p style="color: #ef4444; font-size: 13px; text-align: center; padding: 20px 0;">Could not load your rides — check your connection.</p>';
+            }
+        }
+
+        async function freezeRideBooking(rideId) {
+            const confirmed = confirm(
+                "Freeze this ride's bookings?\n\nThis locks in your current passengers and stops new requests.\n\nAfter freezing, click 'Start Ride' when you depart — credits are awarded once the ride is completed."
+            );
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(`/api/rides/freeze/${rideId}`, { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    const b = result.breakdown;
+                    alert(`🧊 Booking frozen!\n\nPassengers locked in: ${b.acceptedCount}/${b.totalSeats}\n\nNow click "Start Ride" when you're ready to depart. Credits will be awarded on arrival.`);
+                    loadMyRides();
+                } else {
+                    alert(result.error || "Could not freeze this ride — please try again.");
+                }
+            } catch (err) {
+                console.error('Freeze booking failed:', err);
+                alert("Freeze booking failed — check your connection.");
+            }
+        }
+
+        let activeTrackingRideId = null;
+        let geoWatchId = null;
+
+        async function startRide(rideId) {
+            const confirmed = confirm("Start this ride?\n\nYour live location will be tracked. Credits will be awarded automatically when you reach the destination, or you can mark it complete manually.");
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(`/api/rides/start/${rideId}`, { method: 'POST' });
+                const result = await response.json();
+                if (!result.success) { alert(result.error || "Could not start ride."); return; }
+
+                activeTrackingRideId = rideId;
+                loadMyRides();
+                beginGPSTracking(rideId);
+            } catch (err) {
+                console.error('Start ride failed:', err);
+                alert("Could not start ride — check your connection.");
+            }
+        }
+
+        let myLocationMarker = null;
+
+        function beginGPSTracking(rideId) {
+            if (!navigator.geolocation) {
+                alert("GPS not available on this device — use 'Mark as Complete' manually when you arrive.");
+                return;
+            }
+
+            const indicator = document.createElement('div');
+            indicator.id = 'gpsTrackingIndicator';
+            indicator.style.cssText = 'position:fixed; bottom:16px; right:16px; background:#0d1527; border:1px solid #eab308; border-radius:8px; padding:10px 14px; font-size:12px; color:#eab308; font-weight:700; z-index:2000; display:flex; align-items:center; gap:8px;';
+            indicator.innerHTML = `<span style="width:8px;height:8px;background:#eab308;border-radius:50%;display:inline-block;animation:starPulse 1s infinite;"></span>📡 GPS Tracking Active`;
+            document.body.appendChild(indicator);
+
+            const myLocationIcon = L.divIcon({
+                html: `<div style="width:18px;height:18px;background:#00a8ff;border-radius:50%;border:3px solid #ffffff;animation:locationPulse 1.5s infinite;box-shadow:0 0 0 0 rgba(0,168,255,0.6);"></div>`,
+                className: 'my-location-dot',
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+
+            geoWatchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const { latitude: lat, longitude: lng } = position.coords;
+                    socket.emit('driverLocation', { rideId, lat, lng });
+
+                    if (myLocationMarker) {
+                        myLocationMarker.setLatLng([lat, lng]);
+                    } else {
+                        myLocationMarker = L.marker([lat, lng], { icon: myLocationIcon, zIndexOffset: 1000 }).addTo(map);
+                        myLocationMarker.bindTooltip('📍 Your live location', { permanent: false, direction: 'top' });
+                        map.setView([lat, lng], 15);
+                    }
+                },
+                (err) => console.warn('GPS error:', err.message),
+                { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+            );
+        }
+
+        function stopGPSTracking() {
+            if (geoWatchId !== null) {
+                navigator.geolocation.clearWatch(geoWatchId);
+                geoWatchId = null;
+            }
+            if (myLocationMarker) {
+                map.removeLayer(myLocationMarker);
+                myLocationMarker = null;
+            }
+            const indicator = document.getElementById('gpsTrackingIndicator');
+            if (indicator) indicator.remove();
+            activeTrackingRideId = null;
+        }
+
+        async function manualCompleteRide(rideId) {
+            const confirmed = confirm("Mark this ride as completed?\n\nThis will calculate and award credits to you and all your passengers.");
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(`/api/rides/complete/${rideId}`, { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    stopGPSTracking();
+                    loadMyRides();
+                    loadCreditsWidget();
+                    alert(`✅ Ride completed!\n\n🪙 Your driver credits: ${result.driverCreditsEarned}\n🌍 Total CO₂e saved: ${result.emissionSavedPerPassenger * (result.updatedRide?.bookings?.filter(b => b.status === 'Accepted').length || 0)} kg`);
+                } else {
+                    alert(result.error || "Could not complete ride.");
+                }
+            } catch (err) {
+                console.error('Complete ride failed:', err);
+                alert("Could not complete ride — check your connection.");
+            }
+        }
+
+        socket.on('rideCompleted', (data) => {
+            if (data.driverName !== myDisplayName) return;
+            stopGPSTracking();
+            loadMyRides();
+            loadCreditsWidget();
+            alert(`✅ Ride auto-completed!\n\n🪙 Your driver credits: ${data.driverCreditsEarned}\n🌍 Total CO₂e saved: ${data.totalEmissionSaved} kg\n\nAll passengers have been notified and credited.`);
+        });
+
+        const creditsBadgeBtn = document.getElementById('creditsBadgeBtn');
+        const creditsDropdown = document.getElementById('creditsDropdown');
+
+        creditsBadgeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = creditsDropdown.style.display === 'block';
+            creditsDropdown.style.display = isOpen ? 'none' : 'block';
+            if (!isOpen) loadCreditsWidget();
+        });
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('creditsWidget').contains(e.target)) {
+                creditsDropdown.style.display = 'none';
+            }
+        });
+
+        function renderLeaderboardList(containerId, users, creditField) {
+            const container = document.getElementById(containerId);
+            if (!users || users.length === 0) {
+                container.innerHTML = '<div class="credits-empty-row">No one yet — be the first!</div>';
+                return;
+            }
+            container.innerHTML = users.map((u, i) => `
+                <div class="credits-row">
+                    <span><span class="rank">#${i + 1}</span>${deriveDisplayName(u.email)}</span>
+                    <span class="value">${parseFloat(u[creditField] || 0).toFixed(2)}</span>
+                </div>
+            `).join('');
+        }
+
+        async function loadCreditsWidget() {
+            try {
+                const [meRes, leaderboardRes] = await Promise.all([
+                    fetch(`/api/users/${encodeURIComponent(currentUserEmail)}`),
+                    fetch('/api/users/leaderboard')
+                ]);
+                const me = await meRes.json();
+                const leaderboard = await leaderboardRes.json();
+
+                const driverCredits = me.driverCredits || 0;
+                const passengerCredits = me.passengerCredits || 0;
+                myTotalCredits = driverCredits + passengerCredits;
+                document.getElementById('creditsBadgeValue').textContent = myTotalCredits.toFixed(2);
+                document.getElementById('myDriverCredits').textContent = parseFloat(driverCredits || 0).toFixed(2);
+                document.getElementById('myPassengerCredits').textContent = parseFloat(passengerCredits || 0).toFixed(2);
+
+                const profileContainer = document.getElementById('profileIconBtn');
+                const existingBadge = profileContainer.querySelector('.profile-star-badge');
+                if (myTotalCredits >= 100) {
+                    profileContainer.style.border = '2px solid #10b981';
+                    profileContainer.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    profileContainer.style.boxShadow = '0 0 10px rgba(16, 185, 129, 0.4)';
+                    if (!existingBadge) {
+                        const star = document.createElement('span');
+                        star.className = 'profile-star-badge';
+                        star.textContent = '★';
+                        star.title = 'Green Star — 100 credits milestone achieved!';
+                        profileContainer.appendChild(star);
+                    }
+                } else {
+                    profileContainer.style.border = '1px solid #00a8ff';
+                    profileContainer.style.backgroundColor = '#1e293b';
+                    profileContainer.style.boxShadow = '';
+                    if (existingBadge) existingBadge.remove();
+                }
+
+                if (myTotalCredits >= 150) {
+                    const rewardRes = await fetch(`/api/rewards/generate/${encodeURIComponent(currentUserEmail)}`, { method: 'POST' });
+                    const rewardData = await rewardRes.json();
+                    if (rewardData.rewards) myRewards = rewardData.rewards;
+                }
+
+                renderLeaderboardList('topDriversList', leaderboard.topDrivers, 'driverCredits');
+                renderLeaderboardList('topPassengersList', leaderboard.topPassengers, 'passengerCredits');
+            } catch (err) {
+                console.error('Failed to load credits widget:', err);
+            }
+        }
+        let myTotalCredits = 0;
+        let myRewards = {};
+        loadCreditsWidget();
+
+        const REWARD_TIERS = [
+            { threshold: 100,  icon: '⭐', title: 'Green Star',       desc: 'A Green Star badge on your profile',                        key: null },
+            { threshold: 150,  icon: '🎟️', title: '₹300 ST Cafe Coupon', desc: 'Redeemable at the ST Workplace Cafeteria',              key: 'cafeCoupon' },
+            { threshold: 250,  icon: '🅿️', title: 'Reserved Parking',  desc: 'Shaded parking near Gate 2 for one week',                 key: 'parkingSlot' },
+            { threshold: 300,  icon: '⛽', title: 'Fuel / Charging',   desc: 'Petrol/Diesel voucher ₹1000 · EV 120KW campus charging',   key: null },
+            { threshold: 400,  icon: '<img src="/apple-logo.png" style="width:26px;height:26px;object-fit:contain;filter:invert(1);">', title: 'Apple Discount', desc: 'ST-only 7% off on Apple products', key: 'appleDiscount' },
+            { threshold: 500,  icon: '🏆', title: 'Green Champion',    desc: 'A Green Champion certificate from HR',                     key: null }
+        ];
+
+        function rewardCardHtml(tier, achieved, rewards) {
+            if (!achieved || !tier.key) return `<div class="reward-node-desc">${tier.desc}</div>`;
+
+            const val = rewards[tier.key];
+            if (!val) return `<div class="reward-node-desc" style="color:#64748b;">Generating...</div>`;
+
+            if (tier.key === 'cafeCoupon') {
+                return `
+                    <div style="margin-top:6px; border:1.5px dashed #10b981; border-radius:8px; padding:8px 10px; background:rgba(16,185,129,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:#10b981; letter-spacing:1px;">ST CAFE COUPON</div>
+                        <div style="font-size:14px; font-weight:800; color:#ffffff; margin:3px 0; font-family:monospace;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">Worth ₹300 · ST Workplace Cafeteria</div>
+                    </div>`;
+            }
+            if (tier.key === 'parkingSlot') {
+                return `
+                    <div style="margin-top:6px; border:1.5px solid #00a8ff; border-radius:8px; padding:8px 10px; background:rgba(0,168,255,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:#00a8ff; letter-spacing:1px;">YOUR PARKING SLOT</div>
+                        <div style="font-size:20px; font-weight:900; color:#ffffff; margin:3px 0;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">Near Gate 2 · Valid 1 Week</div>
+                    </div>`;
+            }
+            if (tier.key === 'appleDiscount') {
+                return `
+                    <div style="margin-top:6px; border:1.5px solid #94a3b8; border-radius:8px; padding:8px 10px; background:rgba(148,163,184,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:#94a3b8; letter-spacing:1px;">APPLE DISCOUNT CODE</div>
+                        <div style="font-size:11px; font-weight:800; color:#ffffff; margin:3px 0; font-family:monospace; letter-spacing:1px;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">7% off · ST Exclusive</div>
+                    </div>`;
+            }
+            return `<div class="reward-node-desc">${tier.desc}</div>`;
+        }
+
+        function renderRewardsTrack() {
+            const container = document.getElementById('rewardsTrack');
+            document.getElementById('rewardsTotalCredits').textContent = myTotalCredits.toFixed(2);
+
+            let html = '';
+            REWARD_TIERS.forEach((tier, i) => {
+                const achieved = myTotalCredits >= tier.threshold;
+                html += `
+                    <div class="reward-node ${achieved ? 'achieved' : ''}">
+                        <div class="reward-node-circle">${achieved ? '✓' : tier.icon}</div>
+                        <div class="reward-node-threshold">${tier.threshold} credits</div>
+                        <div class="reward-node-title">${tier.title}</div>
+                        ${rewardCardHtml(tier, achieved, myRewards)}
+                    </div>
+                `;
+                if (i < REWARD_TIERS.length - 1) {
+                    const nextAchieved = myTotalCredits >= REWARD_TIERS[i + 1].threshold;
+                    html += `<div class="reward-connector ${nextAchieved ? 'filled' : ''}"></div>`;
+                }
+            });
+            container.innerHTML = html;
+        }
+
+        const rewardsModalOverlay = document.getElementById('rewardsModalOverlay');
+        document.getElementById('openRewardsBtn').addEventListener('click', async () => {
+            creditsDropdown.style.display = 'none';
+            rewardsModalOverlay.style.display = 'flex';
+            renderRewardsTrack();
+            if (myTotalCredits >= 150) {
+                try {
+                    const r = await fetch(`/api/rewards/generate/${currentUserEmail}`, { method: 'POST' });
+                    const data = await r.json();
+                    if (data.rewards) { myRewards = data.rewards; renderRewardsTrack(); }
+                } catch (e) { console.error('Reward generation error:', e); }
+            }
+        });
+        document.getElementById('closeRewardsModal').addEventListener('click', () => {
+            rewardsModalOverlay.style.display = 'none';
+        });
+        rewardsModalOverlay.addEventListener('click', (e) => {
+            if (e.target === rewardsModalOverlay) rewardsModalOverlay.style.display = 'none';
+        });
+
+        socket.on('bookingResolved', () => loadCreditsWidget());
+        socket.on('rideUpdated', () => loadCreditsWidget());
+</script>
+</body>
+</html>

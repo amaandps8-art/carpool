@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST Workspace Carpool - Look for a Ride</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* --- ROYAL BLUE PASSENGER THEME (extends the same dark-glass system as the Driver dashboard) --- */
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+
+        :root {
+            --royal-blue: #2541b2;
+            --royal-blue-light: #4c63d2;
+            --royal-blue-dim: #1b2f80;
+        }
+
+        body {
+            background-color: #060b14;
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: #0b111e;
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #1b2748;
+        }
+
+        header .brand { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #ffffff; }
+
+        header .user-profile { display: flex; align-items: center; gap: 15px; }
+
+        header .profile-pic-container {
+            width: 35px; height: 35px; background-color: #1e293b; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; border: 1px solid var(--royal-blue-light);
+            position: relative; /* 🆕 needed for star badge positioning */
+        }
+
+        /* 🆕 Green Star milestone badge */
+        .profile-star-badge {
+            position: absolute; top: -5px; right: -5px;
+            font-size: 14px; line-height: 1;
+            color: #10b981;
+            text-shadow: 0 0 6px rgba(16, 185, 129, 0.9);
+            animation: starPulse 2s ease-in-out infinite;
+        }
+        @keyframes starPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.25); }
+        }
+
+        header .username { font-weight: 600; font-size: 14px; color: #e2e8f0; }
+
+        header .logout-btn { color: #ff4d4d; text-decoration: none; font-size: 14px; font-weight: 600; margin-left: 10px; }
+        header .logout-btn:hover { text-decoration: underline; }
+
+        /* 🆕 CREDITS WIDGET */
+        .credits-widget { position: relative; }
+        .credits-badge {
+            background-color: #0d1527; border: 1px solid var(--royal-blue-light); color: var(--royal-blue-light);
+            font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 20px;
+            cursor: pointer; display: flex; align-items: center; gap: 5px;
+        }
+        .credits-badge:hover { background-color: rgba(76, 99, 210, 0.12); }
+        .credits-dropdown {
+            position: absolute; top: calc(100% + 10px); right: 0; width: 290px;
+            background-color: #0d1527; border: 1px solid #23334f; border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4); padding: 16px; z-index: 1100;
+        }
+        .credits-dropdown-section { margin-bottom: 14px; }
+        .credits-dropdown-section:last-child { margin-bottom: 0; }
+        .credits-dropdown-title {
+            font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 8px;
+        }
+        .credits-row {
+            display: flex; justify-content: space-between; font-size: 13px; color: #c8d3ea;
+            padding: 4px 0;
+        }
+        .credits-row .rank { color: #64748b; margin-right: 6px; }
+        .credits-row .value { color: var(--royal-blue-light); font-weight: 700; }
+        .credits-empty-row { font-size: 12px; color: #64748b; padding: 4px 0; }
+
+        /* 🆕 REWARDS TRACK (horizontal) */
+        .rewards-track {
+            display: flex;
+            align-items: flex-start;
+            overflow-x: auto;
+            padding: 14px 4px 10px 4px;
+        }
+        .reward-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 140px;
+            flex-shrink: 0;
+            text-align: center;
+        }
+        .reward-node-circle {
+            width: 52px; height: 52px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; background: #070c16; border: 2px solid #334155; color: #64748b;
+        }
+        .reward-node.achieved .reward-node-circle {
+            background: rgba(76, 99, 210, 0.15); border-color: var(--royal-blue-light); color: var(--royal-blue-light);
+        }
+        .reward-node-threshold { font-size: 11px; color: #64748b; font-weight: 700; margin-top: 8px; }
+        .reward-node.achieved .reward-node-threshold { color: var(--royal-blue-light); }
+        .reward-node-title { font-size: 12.5px; font-weight: 700; color: #e2e8f0; margin-top: 3px; }
+        .reward-node-desc { font-size: 10.5px; color: #8892b0; margin-top: 4px; line-height: 1.4; }
+        .reward-connector {
+            flex-shrink: 0; width: 50px; height: 3px; background: #23334f;
+            margin: 26px -10px 0 -10px; align-self: flex-start;
+        }
+        .reward-connector.filled { background: var(--royal-blue-light); }
+
+        .role-switch-link {
+            color: #8892b0; font-size: 12px; text-decoration: none; margin-right: 14px;
+            border: 1px solid rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 6px;
+        }
+        .role-switch-link:hover { border-color: var(--royal-blue-light); color: #ffffff; }
+
+        .dashboard-container {
+            display: flex; flex: 1; padding: 25px; gap: 20px; height: calc(100vh - 68px);
+        }
+
+        .panel {
+            background-color: #0d1527; border-radius: 12px; padding: 25px;
+            border: 1px solid #1b2748; display: flex; flex-direction: column;
+        }
+
+        .search-panel { width: 40%; }
+        .results-panel { width: 60%; overflow-y: auto; border-left: 2px solid var(--royal-blue); }
+
+        .panel-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .panel-subtitle { font-size: 13px; color: #64748b; margin-bottom: 20px; }
+
+        .input-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+        .input-group label { font-size: 12px; font-weight: 600; color: #94a3b8; }
+        .input-group input {
+            background-color: #070c16; border: 1px solid #1e293b; border-radius: 6px;
+            padding: 11px 14px; color: #ffffff; font-size: 13px; outline: none; width: 100%;
+            transition: border-color 0.2s ease;
+        }
+        .input-group input:focus { border-color: var(--royal-blue-light); }
+        .input-group input.active-highlight { background-color: #e4e9fc; color: #060b14; font-weight: 600; border-color: #ffffff; }
+
+        #searchMap { width: 100%; flex: 1; min-height: 280px; border-radius: 8px; overflow: hidden; border: 1px solid #1e293b; }
+
+        .find-btn {
+            background-color: var(--royal-blue); color: #ffffff; border: none; padding: 13px;
+            border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 14px;
+            transition: background-color 0.2s ease;
+        }
+        .find-btn:hover { background-color: var(--royal-blue-light); }
+
+        /* --- RIDE CARDS --- */
+        .ride-card {
+            background-color: #121b2d; border: 1px solid #23334f; border-radius: 10px;
+            padding: 18px 20px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;
+        }
+
+        .ride-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+
+        .ride-driver { font-size: 15px; font-weight: 700; }
+        .ride-car { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+        .match-badge {
+            font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 20px;
+            white-space: nowrap; letter-spacing: 0.3px;
+        }
+        .match-badge.green { background-color: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid #10b981; }
+        .match-badge.yellow { background-color: rgba(234, 179, 8, 0.15); color: #eab308; border: 1px solid #eab308; }
+        .match-badge.red { background-color: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid #ef4444; }
+
+        .ride-route { font-size: 12.5px; color: #c8d3ea; line-height: 1.6; }
+        .ride-route b { color: #ffffff; }
+
+        .ride-meta-row { display: flex; gap: 16px; font-size: 12px; color: #8892b0; flex-wrap: wrap; }
+        .ride-meta-row span b { color: #e2e8f0; }
+
+        .book-btn {
+            background-color: var(--royal-blue); color: #ffffff; border: none; padding: 10px 18px;
+            border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; align-self: flex-start;
+            transition: background-color 0.2s ease;
+        }
+        .book-btn:hover { background-color: var(--royal-blue-light); }
+        .book-btn:disabled { background-color: #334155; cursor: not-allowed; }
+
+        .booking-status { font-size: 12.5px; font-weight: 700; padding: 8px 12px; border-radius: 6px; }
+        .booking-status.pending { background: rgba(234, 179, 8, 0.12); color: #eab308; }
+        .booking-status.accepted { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+        .booking-status.rejected { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+
+        .empty-state { color: #64748b; font-size: 13px; text-align: center; padding: 60px 20px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">ST WORKSPACE CARPOOL</div>
+        <div class="user-profile">
+            <div class="credits-widget" id="creditsWidget">
+                <button class="credits-badge" id="creditsBadgeBtn">🪙 <span id="creditsBadgeValue">--</span></button>
+                <div class="credits-dropdown" id="creditsDropdown" style="display: none;">
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">Your Credits</div>
+                        <div class="credits-row"><span>🚗 Driver Credits</span><span class="value" id="myDriverCredits">0</span></div>
+                        <div class="credits-row"><span>🧍 Passenger Credits</span><span class="value" id="myPassengerCredits">0</span></div>
+                    </div>
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">🏆 Top Drivers</div>
+                        <div id="topDriversList"></div>
+                    </div>
+                    <div class="credits-dropdown-section">
+                        <div class="credits-dropdown-title">🏆 Top Passengers</div>
+                        <div id="topPassengersList"></div>
+                    </div>
+                    <button id="openRewardsBtn" style="width: 100%; background: #0d1527; border: 1px solid var(--royal-blue-light); color: var(--royal-blue-light); font-weight: 700; font-size: 12px; padding: 9px; border-radius: 6px; cursor: pointer;">🎁 View Rewards</button>
+                </div>
+            </div>
+            <a href="dashboard.html" class="role-switch-link">🚗 Create a Ride</a>
+            <div class="profile-pic-container" id="profileIconContainer">
+                <span style="color: var(--royal-blue-light); font-size: 12px; font-weight: bold;" id="initialsAvatar">--</span>
+            </div>
+            <div class="username" id="headerUsername">Loading...</div>
+            <a class="logout-btn" href="welcome.html">Logout</a>
+        </div>
+    </header>
+
+    <!-- 🆕 REWARDS MODAL — Green Rewards Program, opens from the credits dropdown. -->
+    <div id="rewardsModalOverlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: #0d1527; border: 1px solid #23334f; border-radius: 12px; width: 95%; max-width: 940px; max-height: 85vh; overflow-y: auto; padding: 25px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <div style="font-size: 18px; font-weight: 700;">🎁 Green Rewards Program</div>
+                <button id="closeRewardsModal" style="background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <div style="font-size: 13px; color: #64748b; margin-bottom: 20px;">Earn credits by driving or riding — unlock rewards as your total grows.</div>
+            <div style="text-align: center; margin-bottom: 10px;">
+                <div style="font-size: 11px; color: #8892b0; text-transform: uppercase; letter-spacing: 1px;">Your Total Credits</div>
+                <div id="rewardsTotalCredits" style="font-size: 34px; font-weight: 800; color: var(--royal-blue-light);">--</div>
+            </div>
+            <div class="rewards-track" id="rewardsTrack"></div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+
+        <div class="panel search-panel">
+            <div class="panel-title">📍 Your Location</div>
+            <div class="panel-subtitle">Type your pickup point or drag the pin on the map.</div>
+
+            <div class="input-group">
+                <label>Pickup Location</label>
+                <input type="text" class="active-highlight" id="searchLocation" placeholder="Type your location & press Enter...">
+            </div>
+
+            <div class="input-group">
+                <label>Date of Travel</label>
+                <input type="date" id="searchDate">
+            </div>
+
+            <div id="searchMap"></div>
+
+            <button class="find-btn" id="findRidesBtn">Find Rides Near Me</button>
+        </div>
+
+        <div class="panel results-panel">
+            <div class="panel-title">🚘 Available Rides</div>
+            <div class="panel-subtitle" id="resultsSubtitle">Set your location to see matching rides.</div>
+            <div id="rideResults">
+                <div class="empty-state">No search yet — drop your pin to find rides nearby.</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script>
+        // --- 0. IDENTITY & AUTH GUARD (same derivation scheme as the Driver dashboard) ---
+        const currentUserEmail = sessionStorage.getItem('current_user');
+        if (!currentUserEmail) {
+            window.location.href = 'welcome.html';
+        }
+        function deriveDisplayName(email) {
+            if (!email) return 'Guest';
+            const namePart = email.split('@')[0].replace(/[._]/g, ' ');
+            return namePart.replace(/\b\w/g, c => c.toUpperCase());
+        }
+        const myDisplayName = deriveDisplayName(currentUserEmail);
+        document.getElementById('headerUsername').textContent = myDisplayName;
+        document.getElementById('initialsAvatar').textContent = myDisplayName.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+        // --- 1. MAP SETUP ---
+        const map = L.map('searchMap').setView([28.4744, 77.5030], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        let myCoordinates = null;
+        let myMarker = null;
+
+        const pinIcon = L.divIcon({
+            html: `<div style="font-size: 28px; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.5));">📍</div>`,
+            className: 'custom-map-icon',
+            iconSize: [32, 32],
+            iconAnchor: [16, 28]
+        });
+
+        function placeMyMarker(lat, lng) {
+            if (myMarker) {
+                myMarker.setLatLng([lat, lng]);
+            } else {
+                myMarker = L.marker([lat, lng], { draggable: true, icon: pinIcon }).addTo(map);
+                myMarker.on('dragend', async (event) => {
+                    const pos = event.target.getLatLng();
+                    myCoordinates = { lat: pos.lat, lng: pos.lng };
+                    await reverseGeocodeMyLocation(pos.lat, pos.lng);
+                    searchNearbyRides();
+                });
+            }
+            map.setView([lat, lng], 14);
+        }
+
+        map.on('click', async (e) => {
+            const { lat, lng } = e.latlng;
+            myCoordinates = { lat, lng };
+            placeMyMarker(lat, lng);
+            await reverseGeocodeMyLocation(lat, lng);
+            searchNearbyRides();
+        });
+
+        // --- 2. GEOCODING (reuses the same backend endpoints as the Driver dashboard) ---
+        async function geocodeMyLocation() {
+            const addressText = document.getElementById('searchLocation').value.trim();
+            if (!addressText) return;
+            try {
+                const response = await fetch(`/api/maps/geocode?address=${encodeURIComponent(addressText)}&biasLat=28.4744&biasLng=77.5030`);
+                const data = await response.json();
+                if (data.success && data.lat && data.lng) {
+                    myCoordinates = { lat: data.lat, lng: data.lng };
+                    placeMyMarker(data.lat, data.lng);
+                    searchNearbyRides();
+                } else {
+                    console.warn('Could not resolve that address.');
+                }
+            } catch (err) {
+                console.error('Geocoding failed:', err);
+            }
+        }
+
+        async function reverseGeocodeMyLocation(lat, lng) {
+            const input = document.getElementById('searchLocation');
+            const original = input.value;
+            input.value = 'Fetching location details...';
+            try {
+                const response = await fetch(`/api/maps/reverse-geocode?lat=${lat}&lng=${lng}`);
+                const data = await response.json();
+                input.value = (data.success && data.address) ? data.address : `Dropped Pin at (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            } catch (err) {
+                input.value = original || 'Error resolving location';
+            }
+        }
+
+        const searchInput = document.getElementById('searchLocation');
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); geocodeMyLocation(); }
+        });
+        searchInput.addEventListener('blur', geocodeMyLocation);
+        document.getElementById('findRidesBtn').addEventListener('click', () => {
+            if (myCoordinates) searchNearbyRides();
+            else geocodeMyLocation();
+        });
+
+        // 🆕 Re-run the search whenever the travel date changes (only matters once a location is set).
+        document.getElementById('searchDate').addEventListener('change', () => {
+            if (myCoordinates) searchNearbyRides();
+        });
+
+        // --- 3. GEOSPATIAL RADIUS MATCHING ---
+        const rideResults = document.getElementById('rideResults');
+        const resultsSubtitle = document.getElementById('resultsSubtitle');
+        let activeBookings = {}; // rideId -> booking status UI state, kept across re-searches
+
+        async function searchNearbyRides() {
+            if (!myCoordinates) return;
+            rideResults.innerHTML = '<div class="empty-state">🔄 Scanning active routes near you...</div>';
+
+            // 🆕 Optional date filter — if set, only rides on this exact date are returned.
+            const selectedDate = document.getElementById('searchDate').value || null;
+
+            try {
+                const response = await fetch('/api/rides/nearby', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat: myCoordinates.lat, lng: myCoordinates.lng, date: selectedDate })
+                });
+                const rides = await response.json();
+                renderRideResults(rides);
+            } catch (err) {
+                console.error('Nearby search failed:', err);
+                rideResults.innerHTML = '<div class="empty-state">❌ Could not load rides — check your connection.</div>';
+            }
+        }
+
+        function renderRideResults(rides) {
+            if (!rides || rides.length === 0) {
+                resultsSubtitle.textContent = 'No active rides found near this location yet.';
+                rideResults.innerHTML = '<div class="empty-state">No matching rides right now. Try a different pickup point.</div>';
+                return;
+            }
+
+            resultsSubtitle.textContent = `${rides.length} active route${rides.length > 1 ? 's' : ''} found, nearest first.`;
+            rideResults.innerHTML = '';
+
+            rides.forEach(ride => {
+                const card = document.createElement('div');
+                card.className = 'ride-card';
+                card.id = `ride-${ride._id}`;
+
+                const routeParts = [ride.startLocation];
+                if (ride.viaStop1) routeParts.push(ride.viaStop1);
+                if (ride.viaStop2) routeParts.push(ride.viaStop2);
+                routeParts.push(ride.endLocation);
+
+                const existingState = activeBookings[ride._id];
+
+                card.innerHTML = `
+                    <div class="ride-card-top">
+                        <div>
+                            <div class="ride-driver">${ride.driverName}</div>
+                            <div class="ride-car">${ride.carType} • ${ride.carFuelType} • ${ride.carNumber}</div>
+                        </div>
+                        <span class="match-badge ${ride.matchColor}">${ride.matchLabel} · ${ride.matchDistanceKm} km</span>
+                    </div>
+                    <div class="ride-route">${routeParts.map((p, i) => i === 0 ? `<b>${p}</b>` : p).join(' &rarr; ')}</div>
+                    <div class="ride-meta-row">
+                        <span>🕒 <b>${ride.time}</b>${ride.isRecurring ? ' · 🔁 ' + (ride.weeklyDays || []).join(', ') : (ride.date ? ' · ' + ride.date : '')}</span>
+                        <span>💺 <b>${ride.seats}</b> seats left</span>
+                        <span>🛣️ <b>${ride.distance || '--'}</b> km total journey</span>
+                    </div>
+                    <div class="card-action-zone"></div>
+                `;
+
+                const actionZone = card.querySelector('.card-action-zone');
+                renderCardAction(actionZone, ride, existingState);
+
+                rideResults.appendChild(card);
+            });
+        }
+
+        function renderCardAction(actionZone, ride, state) {
+            if (state === 'Accepted') {
+                const eta = activeEtaCache[ride._id] ? ' — ETA ' + activeEtaCache[ride._id] + ' min' : '';
+                const credits = activeCreditsCache[ride._id];
+                const emission = activeEmissionCache[ride._id];
+                const creditsLine = (credits !== undefined)
+                    ? `<br><span style="font-size:11.5px; font-weight:600;">🪙 ${credits} credits earned · 🌍 ${emission} kg CO2e saved</span>`
+                    : '';
+                actionZone.innerHTML = `<div class="booking-status accepted">✅ Booking accepted${eta}${creditsLine}</div>`;
+            } else if (state === 'Rejected') {
+                actionZone.innerHTML = `<div class="booking-status rejected">❌ Booking declined by driver</div>`;
+            } else if (state === 'Pending') {
+                actionZone.innerHTML = `<div class="booking-status pending">⏳ Request sent — waiting for driver</div>`;
+            } else if (ride.seats <= 0) {
+                actionZone.innerHTML = `<button class="book-btn" disabled>No Seats Left</button>`;
+            } else {
+                const btn = document.createElement('button');
+                btn.className = 'book-btn';
+                btn.textContent = 'Book Seat';
+                btn.addEventListener('click', () => bookSeat(ride._id, btn, actionZone));
+                actionZone.appendChild(btn);
+            }
+        }
+
+        async function bookSeat(rideId, btn, actionZone) {
+            btn.disabled = true;
+            btn.textContent = 'Sending request...';
+            try {
+                const response = await fetch(`/api/rides/book/${rideId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        passengerName: myDisplayName,
+                        passengerEmail: currentUserEmail, // 🆕 needed to credit this passenger's profile on Accept
+                        passengerCoordinates: myCoordinates
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    activeBookings[rideId] = 'Pending';
+                    actionZone.innerHTML = `<div class="booking-status pending">⏳ Request sent — waiting for driver</div>`;
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = 'Book Seat';
+                    // 🔧 Surface the real reason (e.g. "this ride's bookings are closed") instead of a generic message.
+                    alert(result.error || 'Could not send booking request — please try again.');
+                }
+            } catch (err) {
+                console.error('Booking failed:', err);
+                btn.disabled = false;
+                btn.textContent = 'Book Seat';
+                alert('Booking failed — check your connection.');
+            }
+        }
+
+        // --- 4. REAL-TIME UPDATES (Socket.IO) ---
+        const socket = io();
+        const activeEtaCache = {};
+        const activeCreditsCache = {};   // 🆕 carbon-credit program
+        const activeEmissionCache = {};  // 🆕 carbon-credit program
+
+        // A driver accepted/rejected one of my booking requests.
+        socket.on('bookingResolved', (data) => {
+            if (data.passengerName !== myDisplayName) return;
+            activeBookings[data.rideId] = data.status; // 'Accepted' or 'Rejected'
+            if (data.etaMinutes !== null && data.etaMinutes !== undefined) {
+                activeEtaCache[data.rideId] = data.etaMinutes;
+            }
+            if (data.creditsEarned !== undefined) activeCreditsCache[data.rideId] = data.creditsEarned;
+            if (data.emissionSavedKg !== undefined) activeEmissionCache[data.rideId] = data.emissionSavedKg;
+            const cardEl = document.getElementById(`ride-${data.rideId}`);
+            if (cardEl) {
+                const actionZone = cardEl.querySelector('.card-action-zone');
+                renderCardAction(actionZone, { _id: data.rideId, seats: data.seatsRemaining }, data.status);
+            }
+        });
+
+        // A new ride was just broadcast live — silently refresh results if I've already searched.
+        socket.on('rideBroadcast', () => {
+            if (myCoordinates) searchNearbyRides();
+        });
+
+        socket.on('rideUpdated', () => {
+            if (myCoordinates) searchNearbyRides();
+        });
+
+        // --- DRIVER LIVE LOCATION ON PASSENGER MAP ---
+        const driverMarkers = {};
+
+        const driverIcon = L.divIcon({
+            html: `<div style="background:#eab308;color:#020c1b;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.5);">🚗</div>`,
+            className: 'driver-live-icon',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+
+        async function loadExistingAcceptedBookings() {
+            try {
+                const response = await fetch('/api/rides/all');
+                const rides = await response.json();
+                rides.forEach(ride => {
+                    const myBooking = (ride.bookings || []).find(b =>
+                        b.passengerName === myDisplayName && b.status === 'Accepted'
+                    );
+                    if (myBooking) {
+                        activeBookings[ride._id] = 'Accepted';
+                    }
+                });
+            } catch (e) { console.error('Failed to load existing bookings:', e); }
+        }
+        loadExistingAcceptedBookings();
+
+        socket.on('driverLocationUpdate', (data) => {
+            if (activeBookings[data.rideId] !== 'Accepted') return;
+
+            if (driverMarkers[data.rideId]) {
+                driverMarkers[data.rideId].setLatLng([data.lat, data.lng]);
+            } else {
+                const marker = L.marker([data.lat, data.lng], { icon: driverIcon, zIndexOffset: 1000 }).addTo(map);
+                marker.bindTooltip(`🚗 ${data.driverName} — Live Location`, { permanent: true, direction: 'top', className: 'driver-tooltip' });
+                driverMarkers[data.rideId] = marker;
+                map.setView([data.lat, data.lng], 15);
+            }
+        });
+
+        socket.on('rideCompleted', (data) => {
+            if (driverMarkers[data.rideId]) {
+                map.removeLayer(driverMarkers[data.rideId]);
+                delete driverMarkers[data.rideId];
+            }
+            const wasMyRide = data.acceptedPassengers && data.acceptedPassengers.includes(myDisplayName);
+            loadCreditsWidget();
+            if (wasMyRide) {
+                const cardEl = document.getElementById(`ride-${data.rideId}`);
+                if (cardEl) {
+                    const actionZone = cardEl.querySelector('.card-action-zone');
+                    if (actionZone) {
+                        activeBookings[data.rideId] = 'Completed';
+                        actionZone.innerHTML = `
+                            <div class="booking-status accepted" style="display:flex; flex-direction:column; gap:4px;">
+                                <span>✅ Ride completed!</span>
+                                <span style="font-size:11.5px;">🪙 ${data.passengerCreditsEarned} credits earned · 🌍 ${data.emissionSavedPerPassenger} kg CO₂e saved</span>
+                            </div>`;
+                    }
+                }
+            }
+        });
+        // --- 5. CREDITS WIDGET ---
+        const creditsBadgeBtn = document.getElementById('creditsBadgeBtn');
+        const creditsDropdown = document.getElementById('creditsDropdown');
+
+        creditsBadgeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = creditsDropdown.style.display === 'block';
+            creditsDropdown.style.display = isOpen ? 'none' : 'block';
+            if (!isOpen) loadCreditsWidget(); // refresh on every open, in case sockets missed something
+        });
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('creditsWidget').contains(e.target)) {
+                creditsDropdown.style.display = 'none';
+            }
+        });
+
+        function renderLeaderboardList(containerId, users, creditField) {
+            const container = document.getElementById(containerId);
+            if (!users || users.length === 0) {
+                container.innerHTML = '<div class="credits-empty-row">No one yet — be the first!</div>';
+                return;
+            }
+            container.innerHTML = users.map((u, i) => `
+                <div class="credits-row">
+                    <span><span class="rank">#${i + 1}</span>${deriveDisplayName(u.email)}</span>
+                    <span class="value">${parseFloat(u[creditField] || 0).toFixed(2)}</span>
+                </div>
+            `).join('');
+        }
+
+        async function loadCreditsWidget() {
+            try {
+                const [meRes, leaderboardRes] = await Promise.all([
+                    fetch(`/api/users/${currentUserEmail}`),
+                    fetch('/api/users/leaderboard')
+                ]);
+                const me = await meRes.json();
+                const leaderboard = await leaderboardRes.json();
+
+                const driverCredits = me.driverCredits || 0;
+                const passengerCredits = me.passengerCredits || 0;
+                myTotalCredits = driverCredits + passengerCredits;
+                document.getElementById('creditsBadgeValue').textContent = myTotalCredits.toFixed(2);
+                document.getElementById('myDriverCredits').textContent = parseFloat(driverCredits || 0).toFixed(2);
+                document.getElementById('myPassengerCredits').textContent = parseFloat(passengerCredits || 0).toFixed(2);
+
+                // 🆕 Green Star milestone — add/remove the badge on the avatar based on current total.
+                const profileContainer = document.getElementById('profileIconContainer');
+                const existingBadge = profileContainer.querySelector('.profile-star-badge');
+                if (myTotalCredits >= 100) {
+                    profileContainer.style.border = '2px solid #10b981';
+                    profileContainer.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    profileContainer.style.boxShadow = '0 0 10px rgba(16, 185, 129, 0.4)';
+                    if (!existingBadge) {
+                        const star = document.createElement('span');
+                        star.className = 'profile-star-badge';
+                        star.textContent = '★';
+                        star.title = 'Green Star — 100 credits milestone achieved!';
+                        profileContainer.appendChild(star);
+                    }
+                } else {
+                    profileContainer.style.border = '1px solid var(--royal-blue-light)';
+                    profileContainer.style.backgroundColor = '#1e293b';
+                    profileContainer.style.boxShadow = '';
+                    if (existingBadge) existingBadge.remove();
+                }
+
+                renderLeaderboardList('topDriversList', leaderboard.topDrivers, 'driverCredits');
+                renderLeaderboardList('topPassengersList', leaderboard.topPassengers, 'passengerCredits');
+            } catch (err) {
+                console.error('Failed to load credits widget:', err);
+            }
+        }
+        let myTotalCredits = 0;
+        let myRewards = {};
+        loadCreditsWidget();
+
+        const REWARD_TIERS = [
+            { threshold: 100, icon: '⭐', title: 'Green Star',          desc: 'A Green Star badge on your profile',                       key: null },
+            { threshold: 150, icon: '🎟️', title: '₹300 ST Cafe Coupon', desc: 'Redeemable at the ST Workplace Cafeteria',                key: 'cafeCoupon' },
+            { threshold: 250, icon: '🅿️', title: 'Reserved Parking',    desc: 'Shaded parking near Gate 2 for one week',                 key: 'parkingSlot' },
+            { threshold: 300, icon: '⛽', title: 'Fuel / Charging',     desc: 'Petrol/Diesel voucher ₹1000 · EV 120KW campus charging',  key: null },
+            { threshold: 400, icon: '<img src="/apple-logo.png" style="width:26px;height:26px;object-fit:contain;filter:invert(1);">', title: 'Apple Discount', desc: 'ST-only 7% off on Apple products', key: 'appleDiscount' },
+            { threshold: 500, icon: '🏆', title: 'Green Champion',      desc: 'A Green Champion certificate from HR',                    key: null }
+        ];
+
+        function rewardCardHtml(tier, achieved, rewards) {
+            if (!achieved || !tier.key) return `<div class="reward-node-desc">${tier.desc}</div>`;
+            const val = rewards[tier.key];
+            if (!val) return `<div class="reward-node-desc" style="color:#64748b;">Generating...</div>`;
+
+            if (tier.key === 'cafeCoupon') {
+                return `
+                    <div style="margin-top:6px; border:1.5px dashed #10b981; border-radius:8px; padding:8px 10px; background:rgba(16,185,129,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:#10b981; letter-spacing:1px;">ST CAFE COUPON</div>
+                        <div style="font-size:14px; font-weight:800; color:#ffffff; margin:3px 0; font-family:monospace;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">Worth ₹300 · ST Workplace Cafeteria</div>
+                    </div>`;
+            }
+            if (tier.key === 'parkingSlot') {
+                return `
+                    <div style="margin-top:6px; border:1.5px solid var(--royal-blue-light); border-radius:8px; padding:8px 10px; background:rgba(76,99,210,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:var(--royal-blue-light); letter-spacing:1px;">YOUR PARKING SLOT</div>
+                        <div style="font-size:20px; font-weight:900; color:#ffffff; margin:3px 0;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">Near Gate 2 · Valid 1 Week</div>
+                    </div>`;
+            }
+            if (tier.key === 'appleDiscount') {
+                return `
+                    <div style="margin-top:6px; border:1.5px solid #94a3b8; border-radius:8px; padding:8px 10px; background:rgba(148,163,184,0.06); text-align:center;">
+                        <div style="font-size:9px; font-weight:800; color:#94a3b8; letter-spacing:1px;">APPLE DISCOUNT CODE</div>
+                        <div style="font-size:11px; font-weight:800; color:#ffffff; margin:3px 0; font-family:monospace; letter-spacing:1px;">${val}</div>
+                        <div style="font-size:8.5px; color:#94a3b8;">7% off · ST Exclusive</div>
+                    </div>`;
+            }
+            return `<div class="reward-node-desc">${tier.desc}</div>`;
+        }
+
+        function renderRewardsTrack() {
+            const container = document.getElementById('rewardsTrack');
+            document.getElementById('rewardsTotalCredits').textContent = myTotalCredits.toFixed(2);
+            let html = '';
+            REWARD_TIERS.forEach((tier, i) => {
+                const achieved = myTotalCredits >= tier.threshold;
+                html += `
+                    <div class="reward-node ${achieved ? 'achieved' : ''}">
+                        <div class="reward-node-circle">${achieved ? '✓' : tier.icon}</div>
+                        <div class="reward-node-threshold">${tier.threshold} credits</div>
+                        <div class="reward-node-title">${tier.title}</div>
+                        ${rewardCardHtml(tier, achieved, myRewards)}
+                    </div>
+                `;
+                if (i < REWARD_TIERS.length - 1) {
+                    const nextAchieved = myTotalCredits >= REWARD_TIERS[i + 1].threshold;
+                    html += `<div class="reward-connector ${nextAchieved ? 'filled' : ''}"></div>`;
+                }
+            });
+            container.innerHTML = html;
+        }
+
+        const rewardsModalOverlay = document.getElementById('rewardsModalOverlay');
+        document.getElementById('openRewardsBtn').addEventListener('click', async () => {
+            creditsDropdown.style.display = 'none';
+            rewardsModalOverlay.style.display = 'flex';
+            renderRewardsTrack();
+            if (myTotalCredits >= 150) {
+                try {
+                    const r = await fetch(`/api/rewards/generate/${currentUserEmail}`, { method: 'POST' });
+                    const data = await r.json();
+                    if (data.rewards) { myRewards = data.rewards; renderRewardsTrack(); }
+                } catch (e) { console.error('Reward generation error:', e); }
+            }
+        });
+        document.getElementById('closeRewardsModal').addEventListener('click', () => {
+            rewardsModalOverlay.style.display = 'none';
+        });
+        rewardsModalOverlay.addEventListener('click', (e) => {
+            if (e.target === rewardsModalOverlay) rewardsModalOverlay.style.display = 'none';
+        });
+
+        // 🆕 "Update these credits after every ride" — refresh live whenever a credit-affecting
+        // event happens anywhere (a booking gets accepted, or a ride gets frozen elsewhere).
+        socket.on('bookingResolved', () => loadCreditsWidget());
+    </script>
+</body>
+</html>

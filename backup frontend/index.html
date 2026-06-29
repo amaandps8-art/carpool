@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ST Carpool - Dynamic Multi-Stop Routing Engine</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #map { width: 100%; height: 100vh; }
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        .app-header { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 1000; background: #0056b3; color: white; padding: 12px 24px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.25); font-size: 20px; font-weight: bold; letter-spacing: 1px; text-align: center; pointer-events: none; }
+        .control-panel { position: absolute; top: 15px; left: 20px; z-index: 1000; background: white; color: #333; padding: 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.3); font-size: 14px; width: 290px; max-height: 90vh; overflow-y: auto; }
+        .toggle-container { margin-top: 12px; display: flex; gap: 5px; }
+        .toggle-btn { background: #f0f0f0; border: 1px solid #ccc; color: #555; padding: 6px 12px; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 11px; flex: 1; }
+        .toggle-btn.active { background: #0056b3; color: white; border-color: #004085; }
+        .search-container { margin-top: 12px; position: relative; }
+        .search-input { width: 100%; padding: 8px; box-sizing: border-box; background: white; border: 1px solid #ccc; color: #333; border-radius: 4px; font-size: 13px; }
+        .search-btn { width: 100%; margin-top: 6px; background: #28a745; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .search-btn:hover { background: #218838; }
+        .location-btn { width: 100%; margin-top: 6px; background: #17a2b8; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .location-btn:hover { background: #138496; }
+        .autocomplete-items { position: absolute; border: 1px solid #d4d4d4; border-bottom: none; border-top: none; z-index: 1010; top: 100%; left: 0; right: 0; background-color: white; max-height: 250px; overflow-y: auto; border-radius: 0 0 4px 4px; box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .autocomplete-items div { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #d4d4d4; font-size: 12px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .autocomplete-items div:hover { background-color: #e9e9e9; color: #0056b3; }
+        .db-hub { background-color: #f0f8ff; font-weight: bold; color: #004085 !important; }
+        .flow-path { stroke-dasharray: 12, 12; animation: routeFlow 30s linear infinite; }
+        @keyframes routeFlow { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+
+        .ride-card { background: #fdfdfd; padding: 12px; border: 1px solid #ddd; border-radius: 6px; margin-top: 15px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-weight: bold; font-size: 11px; margin-bottom: 2px; color: #555; }
+        .form-group input, .form-group select { width: 100%; padding: 6px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; }
+        .submit-btn { width: 100%; background: #0056b3; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; margin-top: 5px; }
+        .submit-btn:hover { background: #004085; }
+        
+        .target-selector { display: flex; flex-direction: column; background: #f8f9fa; padding: 8px; border-radius: 4px; margin-top: 8px; border: 1px dashed #bbb; gap: 6px; }
+        .radio-group { display: flex; justify-content: space-between; }
+        .target-selector label { font-size: 11px; font-weight: bold; color: #444; cursor: pointer; display: flex; align-items: center; gap: 2px; }
+        .clear-stops-btn { width: 100%; background: #6c757d; color: white; border: none; padding: 4px; border-radius: 3px; font-size: 10px; font-weight: bold; cursor: pointer; text-align: center; }
+        .clear-stops-btn:hover { background: #5a6268; }
+
+        /* Dynamic Analytics Box CSS */
+        .analytics-box { background: #eef9ff; border: 1px solid #bee5eb; border-radius: 6px; padding: 10px; margin-top: 12px; display: none; }
+        .analytics-title { font-size: 12px; font-weight: bold; color: #004085; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+        .analytics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; color: #333; }
+        .analytics-item { background: rgba(255,255,255,0.7); padding: 4px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">ST CarPooling APP</div>
+
+    <button id="openDbViewBtn" style="position: absolute; top: 15px; right: 20px; z-index: 1000; background: #222; color: white; border: none; width: 45px; height: 45px; border-radius: 50%; font-size: 20px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;" title="View Active Rides Database">
+        🗄️
+    </button>
+
+    <div id="databaseDrawer" style="position: fixed; top: 0; right: -400px; width: 380px; height: 100%; background: #ffffff; z-index: 2000; box-shadow: -5px 0 15px rgba(0,0,0,0.2); transition: right 0.3s ease; display: flex; flex-direction: column;">
+        <div style="padding: 20px; background: #222; color: white; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 16px;">📦 Live Rides Ledger</h3>
+            <button id="closeDbViewBtn" style="background: transparent; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+        </div>
+        <div id="databaseFeed" style="padding: 15px; overflow-y: auto; flex-grow: 1; background: #f9f9f9;"></div>
+    </div>
+
+    <div class="control-panel">
+        <div>📍 <b>Interactive Setup:</b> Click the map or search below.</div>
+        
+        <div class="target-selector">
+            <div class="radio-group">
+                <label><input type="radio" name="mapSelectionTarget" value="home" checked> 🏠 Home</label>
+                <label><input type="radio" name="mapSelectionTarget" value="stop1"> 🛑 Via 1</label>
+                <label><input type="radio" name="mapSelectionTarget" value="stop2"> 🛑 Via 2</label>
+            </div>
+            <button type="button" class="clear-stops-btn" onclick="clearIntermediateStops()">🔄 Reset Intermediate Stops</button>
+        </div>
+
+        <div class="search-container">
+            <input type="text" id="search-location" class="search-input" placeholder="Search location to fill chosen target..." autocomplete="off" />
+            <div id="autocomplete-list" class="autocomplete-items"></div>
+            <button class="search-btn" onclick="searchLocation()">Search Location</button>
+            <button class="location-btn" onclick="getCurrentLocation()">Use Current Location</button>
+        </div>
+        <div class="toggle-container">
+            <button id="btn-to-office" class="toggle-btn active" onclick="setDirection('to_office')">Morning (Home → ST)</button>
+            <button id="btn-to-home" class="toggle-btn" onclick="setDirection('to_home')">Evening (ST → Home)</button>
+        </div>
+
+        <div id="routeAnalytics" class="analytics-box">
+            <div class="analytics-title">📊 Trip Projection Math</div>
+            <div class="analytics-grid">
+                <div class="analytics-item">🛣️ Dist: <b id="metaDist">0.00 km</b></div>
+                <div class="analytics-item">⏱️ Time: <b id="metaDur">0 mins</b></div>
+                <div class="analytics-item" style="grid-column: span 2; background: #e4f7e4; border: 1px solid #c3ecc3;">
+                    💰 Est. Fuel Cost: <b id="metaCost">₹0</b> <span style="font-size:9px; color:#555;">(<span id="metaPerSeat">₹0</span>/seat)</span>
+                </div>
+            </div>
+        </div>
+
+        <hr style="border: 0; border-top: 1px dashed #ccc; margin: 15px 0;">
+
+        <div id="create-ride-section" class="ride-card">
+            <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #0056b3;">🚗 Offer a Ride (Rider)</h3>
+            <form id="offerRideForm">
+                <div class="form-group">
+                    <label for="driverName">Driver Name:</label>
+                    <input type="text" id="driverName" placeholder="e.g., Suresh Kumar" required>
+                </div>
+                <div class="form-group">
+                    <label for="carNumber">Car Number:</label>
+                    <input type="text" id="carNumber" placeholder="e.g., UP16-AB-1234" required style="text-transform: uppercase;">
+                </div>
+                
+                <div class="form-group">
+                    <label for="startLocation">Start Location:</label>
+                    <input type="text" id="startLocation" placeholder="e.g., Sector Pi-2" required>
+                </div>
+                <div class="form-group">
+                    <label for="stop1Location">Stop 1 (Optional Waypoint):</label>
+                    <input type="text" id="stop1Location" placeholder="Select 'Via 1' and pick on map" readonly style="background: #fafafa;">
+                </div>
+                <div class="form-group">
+                    <label for="stop2Location">Stop 2 (Optional Waypoint):</label>
+                    <input type="text" id="stop2Location" placeholder="Select 'Via 2' and pick on map" readonly style="background: #fafafa;">
+                </div>
+                <div class="form-group">
+                    <label for="endLocation">Destination:</label>
+                    <input type="text" id="endLocation" value="ST Office" readonly style="background: #f0f0f0; color: #666;">
+                </div>
+
+                <div class="form-group">
+                    <label for="rideDate">Date:</label>
+                    <input type="date" id="rideDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="rideTime">Time:</label>
+                    <input type="time" id="rideTime" required>
+                </div>
+                <div class="form-group">
+                    <label for="availableSeats">Available Seats:</label>
+                    <input type="number" id="availableSeats" min="1" max="6" value="1" required>
+                </div>
+                <div class="form-group">
+                    <label for="carType">Car Type (Fuel):</label>
+                    <select id="carType" required onchange="updateDynamicRoute()">
+                        <option value="Petrol">Petrol</option>
+                        <option value="Diesel">Diesel</option>
+                        <option value="CNG">CNG</option>
+                        <option value="EV">EV</option>
+                    </select>
+                </div>
+                <button type="submit" class="submit-btn">Click to Publish Ride</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        const ORS_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImU5YWFkNWMzYmU1ZDRjOWNiMDU0MTZmNGFiZTg4NTYwIiwiaCI6Im11cm11cjY0In0='; 
+        const stOfficeCoords = [28.488742367686086, 77.49190428713332]; 
+        
+        // Regional Fallback Baseline Coordinates (Greater Noida Context)
+        let homeCoords = [28.4622, 77.5105];
+        let stop1Coords = null;
+        let stop2Coords = null;
+
+        let homeMarker = null;
+        let stop1Marker = null;
+        let stop2Marker = null;
+        let routeLine = null;
+        
+        let commuteDirection = 'to_office';
+        let debounceTimer = null;
+
+        const map = L.map('map').setView(stOfficeCoords, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+        
+        L.marker(stOfficeCoords).addTo(map).bindPopup('<b>STMicroelectronics Office Hub</b>').openPopup();
+
+        const trackingOptions = { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 };
+
+        function initUserCarpool() {
+            if (!navigator.geolocation) {
+                updateDynamicRoute();
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(position => {
+                homeCoords = [position.coords.latitude, position.coords.longitude];
+                updateDynamicRoute();
+            }, (err) => {
+                console.warn("Geolocation lock bypassed. Using default regional spatial anchors.");
+                updateDynamicRoute();
+            }, trackingOptions);
+        }
+
+        // UX Helper to scrub individual waypoint registers cleanly
+        function clearIntermediateStops() {
+            stop1Coords = null;
+            stop2Coords = null;
+            document.getElementById('stop1Location').value = '';
+            document.getElementById('stop2Location').value = '';
+            updateDynamicRoute();
+        }
+
+        // HANDLES MULTI-WAYPOINT ROUTING AND COMPUTES REAL-TIME FARE SEAT ALGORITHMS
+        async function updateDynamicRoute() {
+            if (routeLine) map.removeLayer(routeLine);
+            if (homeMarker) map.removeLayer(homeMarker);
+            if (stop1Marker) map.removeLayer(stop1Marker);
+            if (stop2Marker) map.removeLayer(stop2Marker);
+
+            homeMarker = L.marker(homeCoords).addTo(map)
+                .bindPopup(`<b>${commuteDirection === 'to_office' ? 'Start (Home)' : 'Destination (Home)'}</b>`);
+            
+            if (stop1Coords) {
+                stop1Marker = L.marker(stop1Coords, {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+                    })
+                }).addTo(map).bindPopup('<b>Waypoint Stop 1</b>');
+            }
+
+            if (stop2Coords) {
+                stop2Marker = L.marker(stop2Coords, {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+                    })
+                }).addTo(map).bindPopup('<b>Waypoint Stop 2</b>');
+            }
+
+            const coordinatesPayload = [];
+
+            if (commuteDirection === 'to_office') {
+                coordinatesPayload.push([homeCoords[1], homeCoords[0]]);
+                if (stop1Coords) coordinatesPayload.push([stop1Coords[1], stop1Coords[0]]);
+                if (stop2Coords) coordinatesPayload.push([stop2Coords[1], stop2Coords[0]]);
+                coordinatesPayload.push([stOfficeCoords[1], stOfficeCoords[0]]);
+            } else {
+                coordinatesPayload.push([stOfficeCoords[1], stOfficeCoords[0]]);
+                if (stop1Coords) coordinatesPayload.push([stop1Coords[1], stop1Coords[0]]);
+                if (stop2Coords) coordinatesPayload.push([stop2Coords[1], stop2Coords[0]]);
+                coordinatesPayload.push([homeCoords[1], homeCoords[0]]);
+            }
+
+            const url = `https://api.openrouteservice.org/v2/directions/driving-car?api_key=${ORS_API_KEY}`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ coordinates: coordinatesPayload })
+                });
+                
+                const data = await response.json();
+                if (!data.features || data.features.length === 0) return;
+
+                const routeCoordinates = data.features[0].geometry.coordinates.map(coord => [coord[1], coord[0]]);
+                
+                routeLine = L.polyline(routeCoordinates, { color: '#0056b3', weight: 6, opacity: 0.8, className: 'flow-path' }).addTo(map);
+                
+                const summary = data.features[0].properties.summary;
+                const distKM = (summary.distance / 1000).toFixed(2);
+                const durMIN = Math.round(summary.duration / 60);
+                
+                // Real-time Cost Estimation Algorithm Matrix
+                const selectedFuel = document.getElementById('carType').value;
+                const totalSeats = parseInt(document.getElementById('availableSeats').value) || 1;
+                
+                let ratesPerKM = 7.00; // Petrol standard baseline
+                if (selectedFuel === 'Diesel') ratesPerKM = 6.00;
+                else if (selectedFuel === 'CNG') ratesPerKM = 3.50;
+                else if (selectedFuel === 'EV') ratesPerKM = 1.80;
+
+                const approximateTotalCost = Math.round(parseFloat(distKM) * ratesPerKM);
+                const perSeatCost = Math.round(approximateTotalCost / (totalSeats + 1)); // including driver split
+
+                // Inject variables into UI Metrics Panels
+                document.getElementById('metaDist').innerText = `${distKM} km`;
+                document.getElementById('metaDur').innerText = `${durMIN} mins`;
+                document.getElementById('metaCost').innerText = `~ ₹${approximateTotalCost}`;
+                document.getElementById('metaPerSeat').innerText = `₹${perSeatCost}`;
+                document.getElementById('routeAnalytics').style.display = 'block';
+
+                homeMarker.bindPopup(`<b>Dynamic Trip Route</b><br>⚡ Total: ${distKM} km<br>🕒 Duration: ${durMIN} mins`).openPopup();
+                map.fitBounds(routeLine.getBounds());
+            } catch (e) { 
+                console.error("Multi-stop routing path plotting error:", e); 
+            }
+        }
+
+        // Add visual listener to recalculate split on seat counter variations
+        document.getElementById('availableSeats').addEventListener('input', updateDynamicRoute);
+
+        function setDirection(dir) {
+            commuteDirection = dir;
+            document.getElementById('btn-to-office').classList.toggle('active', dir === 'to_office');
+            document.getElementById('btn-to-home').classList.toggle('active', dir === 'to_home');
+            
+            const startInput = document.getElementById('startLocation');
+            const endInput = document.getElementById('endLocation');
+
+            const localizedValue = startInput.value !== "ST Office" ? startInput.value : endInput.value;
+
+            if (dir === 'to_home') {
+                startInput.value = "ST Office";
+                startInput.readOnly = true;
+                startInput.style.background = "#f0f0f0";
+                startInput.style.color = "#666";
+
+                endInput.value = localizedValue === "ST Office" ? "" : localizedValue;
+                endInput.readOnly = false;
+                endInput.placeholder = "e.g., Sector Pi-2";
+                endInput.style.background = "#ffffff";
+                endInput.style.color = "#333";
+            } else {
+                startInput.value = localizedValue === "ST Office" ? "" : localizedValue;
+                startInput.readOnly = false;
+                startInput.placeholder = "e.g., Sector Pi-2";
+                startInput.style.background = "#ffffff";
+                startInput.style.color = "#333";
+
+                endInput.value = "ST Office";
+                endInput.readOnly = true;
+                endInput.style.background = "#f0f0f0";
+                endInput.style.color = "#666";
+            }
+
+            updateDynamicRoute();
+        }
+
+        const searchInput = document.getElementById("search-location");
+        const autocompleteList = document.getElementById("autocomplete-list");
+
+        searchInput.addEventListener("input", function() {
+            const val = this.value;
+            autocompleteList.innerHTML = "";
+            if (!val || val.length < 2) return;
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const [localRes, globalRes] = await Promise.all([
+                        fetch(`http://localhost:3000/api/search?q=${encodeURIComponent(val)}`).catch(() => ({json: () => []})),
+                        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(val)}&limit=4`)
+                    ]);
+                    const localData = await localRes.json();
+                    const globalData = await globalRes.json();
+                    
+                    localData.forEach(item => {
+                        const el = document.createElement("div");
+                        el.className = "db-hub";
+                        el.innerHTML = `🌟 ${item.display_name}`;
+                        el.onclick = () => applySelection(item.display_name, item.lat, item.lon);
+                        autocompleteList.appendChild(el);
+                    });
+                    globalData.forEach(item => {
+                        const el = document.createElement("div");
+                        el.innerHTML = `📍 ${item.display_name.split(',')[0]}`;
+                        el.onclick = () => applySelection(item.display_name, item.lat, item.lon);
+                        autocompleteList.appendChild(el);
+                    });
+                } catch (e) { console.error("Search fetch failed", e); }
+            }, 400);
+        });
+
+        function applySelection(name, lat, lon) {
+            autocompleteList.innerHTML = "";
+            const chosenCoordinate = [parseFloat(lat), parseFloat(lon)];
+            const targetFieldType = document.querySelector('input[name="mapSelectionTarget"]:checked').value;
+
+            if (targetFieldType === 'home') {
+                homeCoords = chosenCoordinate;
+                if (commuteDirection === 'to_office') {
+                    document.getElementById('startLocation').value = name;
+                } else {
+                    document.getElementById('endLocation').value = name;
+                }
+            } else if (targetFieldType === 'stop1') {
+                stop1Coords = chosenCoordinate;
+                document.getElementById('stop1Location').value = name.split(',')[0];
+            } else if (targetFieldType === 'stop2') {
+                stop2Coords = chosenCoordinate;
+                document.getElementById('stop2Location').value = name.split(',')[0];
+            }
+
+            updateDynamicRoute();
+        }
+
+        async function searchLocation() {
+            const query = searchInput.value;
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+                const data = await res.json();
+                if(data.length > 0) applySelection(data[0].display_name, data[0].lat, data[0].lon);
+            } catch(e) { console.error("Direct search failed", e); }
+        }
+
+        function getCurrentLocation() {
+            navigator.geolocation.getCurrentPosition(pos => applySelection("Current Location", pos.coords.latitude, pos.coords.longitude));
+        }
+
+        map.on('click', e => applySelection("Pinned Location", e.latlng.lat, e.latlng.lng));
+        initUserCarpool();
+
+        async function fetchAndRenderLedger() {
+            const feed = document.getElementById('databaseFeed');
+            try {
+                const res = await fetch('http://localhost:3000/api/rides/all');
+                const data = await res.json();
+                if(!data.length) {
+                    feed.innerHTML = '<p style="text-align:center;color:#777;">No active rides stored.</p>';
+                    return;
+                }
+
+                const activeSessionUser = (document.getElementById('driverName').value || "").toLowerCase().trim();
+
+                feed.innerHTML = data.map(ride => {
+                    const driverNameClean = (ride.driverName || "").toLowerCase().trim();
+                    const isMyOwnRide = activeSessionUser === "" || driverNameClean === activeSessionUser;
+
+                    return `
+                        <div style="background:white; border:1px solid #ddd; padding:10px; margin-bottom:10px; border-radius:5px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
+                            <div style="font-weight:bold; color:#0056b3; font-size:13px; margin-bottom:5px;">
+                                👤 Driver: ${ride.driverName} ${driverNameClean === activeSessionUser && activeSessionUser !== "" ? '<span style="color:#b38600; font-size:11px; font-weight:bold;">(You)</span>' : ''}
+                            </div>
+                            <div style="font-size:12px; margin-bottom:3px;">🔢 No: <b style="font-family:monospace; background:#eee; padding:1px 4px;">${ride.carNumber}</b></div>
+                            <div style="font-size:12px; color:#555;">🟢 From: ${ride.startLocation}</div>
+                            
+                            ${ride.stop1Location ? `<div style="font-size:12px; color:#d97706;">🛑 Via 1: ${ride.stop1Location}</div>` : ''}
+                            ${ride.stop2Location ? `<div style="font-size:12px; color:#d97706;">🛑 Via 2: ${ride.stop2Location}</div>` : ''}
+                            
+                            <div style="font-size:12px; color:#555;">🔴 To: ${ride.endLocation}</div>
+                            <div style="font-size:11px; margin-top:5px; color:#999;">📅 ${ride.date} | ⏰ ${ride.time}</div>
+                            <div style="font-size:11px; margin-top:2px; color:#999;">🚗 ${ride.carType} | 💺 ${ride.seats} seats</div>
+                            
+                            ${isMyOwnRide ? `
+                                <button onclick="deleteRide('${ride._id}')" style="width: 100%; padding: 6px; background: #ff4d4d; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer; font-size: 11px; margin-top: 8px; transition: 0.2s;" onmouseover="this.style.background='#cc0000'" onmouseout="this.style.background='#ff4d4d'">
+                                    🗑️ Delete / Clear Ride
+                                </button>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            } catch(e) { feed.innerHTML = '<p style="color:red;">Error fetching database data.</p>'; }
+        }
+
+        async function deleteRide(rideId) {
+            if (!rideId || !confirm("⚠️ Warning: Are you sure you want to permanently clear this ride listing out of the database workspace?")) return;
+            try {
+                const response = await fetch(`http://localhost:3000/api/rides/${rideId}`, { method: 'DELETE' });
+                if (response.ok) {
+                    alert("🗑️ Ride successfully wiped from the database map registers!");
+                    fetchAndRenderLedger();
+                } else {
+                    const result = await response.json();
+                    alert(`⚠️ Action rejected: ${result.error || 'Server error dropping collection lines.'}`);
+                }
+            } catch (err) { alert("⚠️ Connection failed: Backend API endpoint is unresponsive."); }
+        }
+
+        document.getElementById('driverName').addEventListener('input', () => {
+            if (document.getElementById('databaseDrawer').style.right === '0px') fetchAndRenderLedger();
+        });
+
+        document.getElementById('openDbViewBtn').addEventListener('click', () => {
+            document.getElementById('databaseDrawer').style.right = '0px';
+            fetchAndRenderLedger();
+        });
+
+        document.getElementById('closeDbViewBtn').addEventListener('click', () => {
+            document.getElementById('databaseDrawer').style.right = '-400px';
+        });
+
+        document.getElementById('offerRideForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const payload = {
+                driverName: document.getElementById('driverName').value,
+                carNumber: document.getElementById('carNumber').value.toUpperCase(),
+                startLocation: document.getElementById('startLocation').value,
+                stop1Location: document.getElementById('stop1Location').value,
+                stop2Location: document.getElementById('stop2Location').value,
+                endLocation: document.getElementById('endLocation').value,
+                date: document.getElementById('rideDate').value,
+                time: document.getElementById('rideTime').value,
+                seats: parseInt(document.getElementById('availableSeats').value),
+                carType: document.getElementById('carType').value
+            };
+
+            try {
+                const response = await fetch('http://localhost:3000/api/rides/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    alert('🎉 Multi-stop journey published successfully!');
+                    this.reset();
+                    
+                    stop1Coords = null;
+                    stop2Coords = null;
+                    
+                    document.getElementById('endLocation').value = commuteDirection === 'to_office' ? "ST Office" : "";
+                    document.getElementById('startLocation').value = commuteDirection === 'to_home' ? "ST Office" : "";
+                    
+                    document.getElementById('routeAnalytics').style.display = 'none';
+                    updateDynamicRoute();
+                    if (document.getElementById('databaseDrawer').style.right === '0px') fetchAndRenderLedger();
+                } else {
+                    const errData = await response.json();
+                    alert(`Submission failed: ${errData.error || 'Server rejected parameters.'}`);
+                }
+            } catch (err) { alert("Could not connect to backend server api."); }
+        });
+    </script>
+</body>
+</html>
